@@ -65,3 +65,6 @@ uploads/*
 spring-ai-alibaba-1.1.0.0/
 .gstack/
 .codegraph/
+
+### NL2SQL eval reports (generated) ###
+data-agent-management/eval/reports/
