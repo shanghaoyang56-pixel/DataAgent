@@ -35,6 +35,12 @@ spring:
       type: simple
     alibaba:
       data-agent:
+        eval:
+          # NL2SQL evaluation endpoint (POST /api/eval/run). Dev only: it runs gold SQL against the business DB.
+          enabled: ${DATA_AGENT_EVAL_ENABLED:false}
+          dataset-dir: eval/datasets
+          report-dir: eval/reports
+          max-rounds: 5
         sql-guard:
           # Parse generated SQL before execution; only single SELECT statements on the agent's tables run.
           enabled: true
