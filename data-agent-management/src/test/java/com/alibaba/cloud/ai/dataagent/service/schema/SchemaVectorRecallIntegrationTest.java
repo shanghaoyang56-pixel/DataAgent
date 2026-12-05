@@ -18,6 +18,8 @@ package com.alibaba.cloud.ai.dataagent.service.schema;
 import com.alibaba.cloud.ai.dataagent.constant.Constant;
 import com.alibaba.cloud.ai.dataagent.constant.DocumentMetadataConstant;
 import com.alibaba.cloud.ai.dataagent.properties.DataAgentProperties;
+import com.alibaba.cloud.ai.dataagent.recall.SchemaRecallProperties;
+import com.alibaba.cloud.ai.dataagent.recall.TableRecallEnhancer;
 import com.alibaba.cloud.ai.dataagent.service.vectorstore.AgentVectorStoreService;
 import com.alibaba.cloud.ai.dataagent.service.vectorstore.AgentVectorStoreServiceImpl;
 import com.alibaba.cloud.ai.dataagent.service.vectorstore.MetadataAwareSimpleVectorStore;
@@ -55,7 +57,8 @@ class SchemaVectorRecallIntegrationTest {
 		vectorStoreService = new AgentVectorStoreServiceImpl(vectorStore, Optional.empty(), properties,
 				new DynamicFilterService(null, null), new MetadataDocumentRetriever(new StandardEnvironment()));
 		executorService = Executors.newSingleThreadExecutor();
-		schemaService = new SchemaServiceImpl(executorService, null, null, null, null, properties, vectorStoreService);
+		schemaService = new SchemaServiceImpl(executorService, null, null, null, null, properties, vectorStoreService,
+				new TableRecallEnhancer(new SchemaRecallProperties(), (q, d, n) -> List.of()));
 
 		vectorStoreService.addDocuments("7",
 				List.of(tableDocument("orders", "订单销售数据"), tableDocument("users", "用户注册信息")));

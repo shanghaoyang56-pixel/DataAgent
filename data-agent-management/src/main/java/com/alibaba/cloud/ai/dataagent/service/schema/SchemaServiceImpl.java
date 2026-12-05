@@ -23,6 +23,7 @@ import com.alibaba.cloud.ai.dataagent.constant.DocumentMetadataConstant;
 import com.alibaba.cloud.ai.dataagent.enums.BizDataSourceTypeEnum;
 import com.alibaba.cloud.ai.dataagent.util.JsonUtil;
 import com.alibaba.cloud.ai.dataagent.properties.DataAgentProperties;
+import com.alibaba.cloud.ai.dataagent.recall.TableRecallEnhancer;
 import com.alibaba.cloud.ai.dataagent.connector.accessor.Accessor;
 import com.alibaba.cloud.ai.dataagent.connector.accessor.AccessorFactory;
 import com.alibaba.cloud.ai.dataagent.bo.DbConfigBO;
@@ -79,6 +80,11 @@ public class SchemaServiceImpl implements SchemaService {
 	 * Vector storage service
 	 */
 	private final AgentVectorStoreService agentVectorStoreService;
+
+	/**
+	 * Table text for embedding and optional rerank; defaults reproduce upstream behaviour
+	 */
+	private final TableRecallEnhancer tableRecallEnhancer;
 
 	@Override
 	public void buildSchemaFromDocuments(String agentId, List<Document> currentColumnDocuments,
@@ -165,7 +171,7 @@ public class SchemaServiceImpl implements SchemaService {
 
 			// 转换为文档
 			List<Document> columnDocs = convertColumnsToDocuments(datasourceId, tables);
-			List<Document> tableDocs = convertTablesToDocuments(datasourceId, tables);
+			List<Document> tableDocs = convertTablesToDocuments(datasourceId, tables, tableRecallEnhancer::tableText);
 
 			// 存储文档
 			log.info("Storing  columns and {} tables for datasource: {}", columnDocs.size(), tableDocs.size(),
@@ -303,7 +309,9 @@ public class SchemaServiceImpl implements SchemaService {
 
 		Filter.Expression filterExpression = DynamicFilterService.combineWithAnd(conditions);
 
-		return agentVectorStoreService.similaritySearch(query, filterExpression, tableTopK, tableThreshold);
+		List<Document> candidates = agentVectorStoreService.similaritySearch(query, filterExpression,
+				tableRecallEnhancer.searchTopK(tableTopK), tableRecallEnhancer.searchThreshold(tableThreshold));
+		return tableRecallEnhancer.rerank(query, candidates);
 	}
 
 	private List<String> getMissingTableNamesWithForeignKeySet(List<Document> tableDocuments,
