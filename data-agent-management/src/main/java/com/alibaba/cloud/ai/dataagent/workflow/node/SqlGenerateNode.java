@@ -15,6 +15,8 @@
  */
 package com.alibaba.cloud.ai.dataagent.workflow.node;
 
+import com.alibaba.cloud.ai.dataagent.cache.SqlCacheKeys;
+import com.alibaba.cloud.ai.dataagent.cache.SqlCacheService;
 import com.alibaba.cloud.ai.dataagent.dto.planner.ExecutionStep;
 import com.alibaba.cloud.ai.dataagent.enums.TextType;
 import com.alibaba.cloud.ai.dataagent.util.ChatResponseUtil;
@@ -40,6 +42,7 @@ import reactor.core.publisher.Flux;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import static com.alibaba.cloud.ai.dataagent.constant.Constant.*;
 import static com.alibaba.cloud.ai.dataagent.util.PlanProcessUtil.getCurrentExecutionStepInstruction;
@@ -64,6 +67,8 @@ public class SqlGenerateNode implements NodeAction {
 	private final Nl2SqlService nl2SqlService;
 
 	private final DataAgentProperties properties;
+
+	private final SqlCacheService sqlCacheService;
 
 	@Override
 	public Map<String, Object> apply(OverAllState state) throws Exception {
@@ -94,6 +99,16 @@ public class SqlGenerateNode implements NodeAction {
 				SqlRetryDto.empty());
 		String failedSql = StateUtil.getStringValue(state, SQL_GENERATE_OUTPUT, "");
 
+		// First attempt of step 1 only: later steps depend on earlier step results, and
+		// retries must regenerate.
+		if (!retryDto.sqlExecuteFail() && !retryDto.semanticFail() && sqlCacheService.enabled()
+				&& PlanProcessUtil.getCurrentStepNumber(state) == 1) {
+			Optional<SqlCacheService.Hit> hit = lookupCache(state, promptForSql);
+			if (hit.isPresent()) {
+				return cachedResult(state, count, hit.get());
+			}
+		}
+
 		if (retryDto.sqlExecuteFail()) {
 			displayMessage = "检测到SQL执行异常，开始重新生成SQL...";
 			sqlFlux = handleRetryGenerateSql(state, failedSql, retryDto.reason(), promptForSql);
@@ -109,7 +124,7 @@ public class SqlGenerateNode implements NodeAction {
 
 		// 准备返回结果，同时需要清除一些状态数据
 		Map<String, Object> result = new HashMap<>(Map.of(SQL_GENERATE_OUTPUT, StateGraph.END, SQL_GENERATE_COUNT,
-				count + 1, SQL_REGENERATE_REASON, SqlRetryDto.empty()));
+				count + 1, SQL_REGENERATE_REASON, SqlRetryDto.empty(), SQL_CACHE_HIT, false));
 
 		// Create display flux for user experience only
 		StringBuilder sqlCollector = new StringBuilder();
@@ -138,6 +153,36 @@ public class SqlGenerateNode implements NodeAction {
 					return result;
 				}, displayFlux);
 
+		return Map.of(SQL_GENERATE_OUTPUT, generator);
+	}
+
+	private Optional<SqlCacheService.Hit> lookupCache(OverAllState state, String instruction) {
+		try {
+			String agentId = StateUtil.getStringValue(state, AGENT_ID);
+			String fingerprint = SqlCacheKeys
+				.schemaFingerprint(StateUtil.getObjectValue(state, TABLE_RELATION_OUTPUT, SchemaDTO.class));
+			return sqlCacheService.lookup(agentId, fingerprint, StateUtil.getCanonicalQuery(state), instruction);
+		}
+		catch (Exception e) {
+			log.warn("SQL cache lookup skipped: {}", e.getMessage());
+			return Optional.empty();
+		}
+	}
+
+	private Map<String, Object> cachedResult(OverAllState state, int count, SqlCacheService.Hit hit) {
+		String sql = nl2SqlService.sqlTrim(hit.sql());
+		String message = hit.level() == SqlCacheService.Level.EXACT ? "命中SQL缓存（精确匹配），跳过SQL生成"
+				: String.format("命中SQL缓存（语义匹配，相似度 %.3f），跳过SQL生成", hit.similarity());
+		log.info("{}: {}", message, sql);
+		Map<String, Object> result = new HashMap<>(Map.of(SQL_GENERATE_OUTPUT, sql, SQL_GENERATE_COUNT, count + 1,
+				SQL_REGENERATE_REASON, SqlRetryDto.empty(), SQL_CACHE_HIT, true));
+		Flux<ChatResponse> displayFlux = Flux.just(ChatResponseUtil.createResponse(message),
+				ChatResponseUtil.createPureResponse(TextType.SQL.getStartSign()),
+				ChatResponseUtil.createPureResponse(sql),
+				ChatResponseUtil.createPureResponse(TextType.SQL.getEndSign()),
+				ChatResponseUtil.createResponse("准备执行"));
+		Flux<GraphResponse<StreamingOutput>> generator = FluxUtil.createStreamingGeneratorWithMessages(this.getClass(),
+				state, v -> result, displayFlux);
 		return Map.of(SQL_GENERATE_OUTPUT, generator);
 	}
 

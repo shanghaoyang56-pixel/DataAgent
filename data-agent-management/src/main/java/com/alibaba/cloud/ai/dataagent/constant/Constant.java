@@ -68,6 +68,9 @@ public final class Constant {
 
 	public static final String SQL_GENERATE_COUNT = "SQL_GENERATE_COUNT";
 
+	// Whether the SQL of the current step came from the SQL cache
+	public static final String SQL_CACHE_HIT = "SQL_CACHE_HIT";
+
 	// 重新生成SQL的原因
 	public static final String SQL_REGENERATE_REASON = "SQL_REGENERATE_REASON";
 
