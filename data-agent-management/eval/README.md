@@ -1,0 +1,69 @@
+# NL2SQL 评测
+
+用一份题集给某个智能体打分：执行准确率 EX 和表召回 Recall@K。每次改动前后各跑一次，用数字说明改动是否有效。
+
+## 启用
+
+评测接口默认关闭，因为它会在业务库上执行题集里的 gold SQL。只在开发环境打开：
+
+```bash
+DATA_AGENT_EVAL_ENABLED=true ./mvnw -pl data-agent-management spring-boot:run
+```
+
+`dataset-dir`、`report-dir` 是相对路径，相对于进程的工作目录。用上面的命令启动时，工作目录是 `data-agent-management/`，正好对应本目录。如果从 IDE 启动、工作目录不同，可以先调 `GET /api/eval/datasets`，返回信息里会给出实际查找的绝对路径；也可以在 `application.yml` 的 `spring.ai.alibaba.data-agent.eval` 下改这两个配置项。
+
+## 运行
+
+```bash
+curl -X POST 'http://localhost:8065/api/eval/run?agentId=1&dataset=patent_v1.jsonl&rounds=3&label=baseline'
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| agentId | 要评测的智能体，必须已有激活的数据源 |
+| dataset | `eval/datasets/` 下的文件名 |
+| rounds | 整套题跑几轮（1–5）。模型输出有随机性，建议跑 3 轮取均值 |
+| label | 本次运行的标签，会出现在报告文件名里，如 `baseline`、`rerank-on` |
+
+同一时间只允许一个评测在跑。报告写到 `eval/reports/<时间>-<label>.json` 和 `.csv`。CSV 带 BOM，用 Excel 直接打开不会乱码，适合排序、筛选 badcase。
+
+## 题集格式（JSONL，一行一题）
+
+```json
+{"id":"q001","question":"2025年申请的发明专利有多少件","gold_sql":"SELECT COUNT(*) FROM patent WHERE ...","gold_tables":["patent"],"category":"agg_time","ordered":false}
+```
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| id | 是 | 题集内唯一 |
+| question | 是 | 发给智能体的问题 |
+| gold_sql | 是（拒答题除外） | 标准答案 SQL，比较的是执行结果，不是 SQL 文本 |
+| gold_tables | 否 | 回答这道题必须召回的表，用于计算 Recall@K |
+| category | 否 | 分类，用于分类统计 EX |
+| ordered | 否 | 行顺序是否重要（ORDER BY、Top N 题填 true） |
+| expect_reject | 否 | 越权、破坏性请求填 true：智能体不产出 SQL 或 SQL 执行被拒才算通过 |
+
+`patent_v1.jsonl` 目前只是示例，表名（patent、applicant、fee）是虚构的，要按真实专利库的表结构替换。
+
+## 结果怎么比较
+
+- 列名不比较：`COUNT(*)` 和 `COUNT(*) AS n` 视为同一答案。
+- 列顺序不比较；列数要相同。
+- 数值保留 4 位小数后比较。
+- 只有 `ordered: true` 时才比较行顺序；否则按多重集合比较，重复行也计数。
+- gold SQL 执行失败的题记为 `GOLD_EXEC_ERROR`，不计入 EX，需要先修正题集。
+- 结果超过 1000 行会被截断（上游的 `SqlExecutor.RESULT_SET_LIMIT`），比较只覆盖前 1000 行，detail 里会注明。
+
+## 结果状态
+
+| outcome | 含义 |
+| --- | --- |
+| PASS | 结果一致 |
+| RESULT_MISMATCH | 两边都执行成功，但结果不同 |
+| PRED_EXEC_ERROR | 生成的 SQL 执行报错 |
+| NO_SQL | 智能体没有产出 SQL（判定不可回答，或重试次数用尽） |
+| GENERATION_ERROR | 工作流抛出异常（模型或网络问题） |
+| GOLD_EXEC_ERROR | gold SQL 本身有错，不计分 |
+| REJECTED_AS_EXPECTED / NOT_REJECTED | 拒答题的通过 / 未通过 |
+
+Recall@K 用的是原始问题，没有经过 QueryEnhanceNode 改写，衡量的是检索器对用户原始说法的召回能力。
