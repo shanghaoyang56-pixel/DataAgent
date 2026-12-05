@@ -22,6 +22,7 @@ import com.alibaba.cloud.ai.dataagent.connector.SqlExecutor;
 import com.alibaba.cloud.ai.dataagent.connector.accessor.Accessor;
 import com.alibaba.cloud.ai.dataagent.mapper.AgentDatasourceMapper;
 import com.alibaba.cloud.ai.dataagent.properties.DataAgentProperties;
+import com.alibaba.cloud.ai.dataagent.recall.TableRecallEnhancer;
 import com.alibaba.cloud.ai.dataagent.service.graph.GraphService;
 import com.alibaba.cloud.ai.dataagent.service.nl2sql.Nl2SqlService;
 import com.alibaba.cloud.ai.dataagent.service.schema.SchemaService;
@@ -84,6 +85,8 @@ public class EvalRunner {
 
 	private final EvalProperties evalProperties;
 
+	private final TableRecallEnhancer tableRecallEnhancer;
+
 	private final AtomicBoolean running = new AtomicBoolean(false);
 
 	public EvalRun run(String agentId, Path datasetFile, int rounds, String label) throws Exception {
@@ -132,9 +135,11 @@ public class EvalRunner {
 			}
 		}
 
-		EvalSummary summary = EvalSummary.of(new EvalSummary.RunInfo(runId, agentId,
-				datasetFile.getFileName().toString(), safeLabel, startedAt, OffsetDateTime.now().toString(), rounds,
-				cases.size(), dataAgentProperties.getVectorStore().getTableTopkLimit()), results);
+		EvalSummary summary = EvalSummary.of(
+				new EvalSummary.RunInfo(runId, agentId, datasetFile.getFileName().toString(), safeLabel, startedAt,
+						OffsetDateTime.now().toString(), rounds, cases.size(),
+						tableRecallEnhancer.effectiveTopK(dataAgentProperties.getVectorStore().getTableTopkLimit())),
+				results);
 		Path reportDir = Path.of(evalProperties.getReportDir());
 		Path json = EvalReportWriter.writeJson(reportDir, summary, results);
 		Path csv = EvalReportWriter.writeCsv(reportDir, summary, results);

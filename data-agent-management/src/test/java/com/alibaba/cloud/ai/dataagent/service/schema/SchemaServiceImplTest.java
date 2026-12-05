@@ -21,6 +21,9 @@ import com.alibaba.cloud.ai.dataagent.connector.accessor.AccessorFactory;
 import com.alibaba.cloud.ai.dataagent.dto.schema.SchemaDTO;
 import com.alibaba.cloud.ai.dataagent.dto.schema.TableDTO;
 import com.alibaba.cloud.ai.dataagent.properties.DataAgentProperties;
+import com.alibaba.cloud.ai.dataagent.recall.Reranker;
+import com.alibaba.cloud.ai.dataagent.recall.SchemaRecallProperties;
+import com.alibaba.cloud.ai.dataagent.recall.TableRecallEnhancer;
 import com.alibaba.cloud.ai.dataagent.service.vectorstore.AgentVectorStoreService;
 import com.alibaba.cloud.ai.dataagent.service.vectorstore.DynamicFilterService;
 import org.junit.jupiter.api.BeforeEach;
@@ -68,7 +71,31 @@ class SchemaServiceImplTest {
 		ExecutorService executor = Executors.newSingleThreadExecutor();
 		dataAgentProperties = new DataAgentProperties();
 		schemaService = new SchemaServiceImpl(executor, accessorFactory, tableMetadataService, batchingStrategy,
-				dynamicFilterService, dataAgentProperties, agentVectorStoreService);
+				dynamicFilterService, dataAgentProperties, agentVectorStoreService,
+				new TableRecallEnhancer(new SchemaRecallProperties(), (q, d, n) -> {
+					throw new AssertionError("rerank must not run with default settings");
+				}));
+	}
+
+	@Test
+	void getTableDocumentsByDatasource_rerankEnabled_widensCandidatesAndReorders() {
+		SchemaRecallProperties recall = new SchemaRecallProperties();
+		recall.getRerank().setEnabled(true);
+		recall.getRerank().setTopN(2);
+		// fake cross-encoder: prefers the last candidate, then the first
+		Reranker reranker = (q, docs, n) -> List.of(new Reranker.Scored(docs.size() - 1, 0.9),
+				new Reranker.Scored(0, 0.5));
+		SchemaServiceImpl service = new SchemaServiceImpl(Executors.newSingleThreadExecutor(), accessorFactory,
+				tableMetadataService, batchingStrategy, dynamicFilterService, dataAgentProperties,
+				agentVectorStoreService, new TableRecallEnhancer(recall, reranker));
+		List<Document> candidates = List.of(createTableDoc("a"), createTableDoc("b"), createTableDoc("c"));
+		when(agentVectorStoreService.similaritySearch(anyString(), any(), anyInt(), anyDouble()))
+			.thenReturn(candidates);
+
+		List<Document> result = service.getTableDocumentsByDatasource(1, "q");
+
+		verify(agentVectorStoreService).similaritySearch(eq("q"), any(), eq(20), eq(0.1));
+		assertEquals(List.of("c", "a"), result.stream().map(d -> d.getMetadata().get("name")).toList());
 	}
 
 	private Document createTableDoc(String name) {

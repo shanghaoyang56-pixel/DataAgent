@@ -26,6 +26,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.ai.document.Document;
 
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -101,6 +102,18 @@ public class DocumentConverterUtil {
 		return tables.stream()
 			.map(table -> DocumentConverterUtil.convertTableToDocument(datasourceId, table))
 			.collect(Collectors.toList());
+	}
+
+	/**
+	 * Same as {@link #convertTablesToDocuments(Integer, List)} but with the embedded text
+	 * produced by {@code textOf}; metadata is unchanged.
+	 */
+	public static List<Document> convertTablesToDocuments(Integer datasourceId, List<TableInfoBO> tables,
+			Function<TableInfoBO, String> textOf) {
+		return tables.stream().map(table -> {
+			Document base = DocumentConverterUtil.convertTableToDocument(datasourceId, table);
+			return new Document(textOf.apply(table), base.getMetadata());
+		}).collect(Collectors.toList());
 	}
 
 	public static Document convertBusinessKnowledgeToDocument(BusinessKnowledge businessKnowledge) {

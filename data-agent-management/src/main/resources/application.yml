@@ -45,6 +45,20 @@ spring:
           # Parse generated SQL before execution; only single SELECT statements on the agent's tables run.
           enabled: true
           table-whitelist: true
+        schema-recall:
+          # COMMENT = upstream (table comment only); ENRICHED adds column names and comments. Re-initialize the datasource after changing it.
+          table-doc-mode: ${DATA_AGENT_TABLE_DOC_MODE:COMMENT}
+          table-doc-max-columns: 30
+          table-doc-max-chars: 1000
+          rerank:
+            enabled: ${DATA_AGENT_RERANK_ENABLED:false}
+            candidate-top-k: 20
+            candidate-threshold: 0.1
+            top-n: 8
+            endpoint: ${DATA_AGENT_RERANK_ENDPOINT:https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank}
+            model: ${DATA_AGENT_RERANK_MODEL:gte-rerank-v2}
+            api-key: ${DASHSCOPE_API_KEY:}
+            timeout-ms: 3000
         vector-store:
           table-topk-limit: 10
           table-similarity-threshold: 0.2
