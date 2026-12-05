@@ -43,9 +43,20 @@ public final class EvalReportWriter {
 	}
 
 	public static Path writeJson(Path dir, EvalSummary summary, List<EvalCaseResult> results) throws IOException {
+		return writeJson(dir, summary, null, results);
+	}
+
+	/**
+	 * @param cache SQL cache counters of this run, omitted when null
+	 */
+	public static Path writeJson(Path dir, EvalSummary summary, Object cache, List<EvalCaseResult> results)
+			throws IOException {
 		Files.createDirectories(dir);
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("summary", summary);
+		if (cache != null) {
+			body.put("sqlCache", cache);
+		}
 		body.put("results", results);
 		Path file = dir.resolve(summary.runId() + ".json");
 		MAPPER.writeValue(file.toFile(), body);

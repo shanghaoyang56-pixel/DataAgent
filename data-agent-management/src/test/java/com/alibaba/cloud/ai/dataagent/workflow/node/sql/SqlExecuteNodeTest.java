@@ -59,6 +59,9 @@ import com.alibaba.cloud.ai.dataagent.support.GraphNodeTestSupport.NodeExecution
 import com.alibaba.cloud.ai.dataagent.util.ChatResponseUtil;
 import com.alibaba.cloud.ai.dataagent.util.DatabaseUtil;
 import com.alibaba.cloud.ai.dataagent.util.JsonUtil;
+import com.alibaba.cloud.ai.dataagent.cache.MemorySqlCacheStore;
+import com.alibaba.cloud.ai.dataagent.cache.SqlCacheProperties;
+import com.alibaba.cloud.ai.dataagent.cache.SqlCacheService;
 import com.alibaba.cloud.ai.dataagent.security.sql.SqlGuardResult;
 import com.alibaba.cloud.ai.dataagent.security.sql.SqlGuardService;
 import com.alibaba.cloud.ai.dataagent.workflow.node.SqlExecuteNode;
@@ -120,7 +123,8 @@ class SqlExecuteNodeTest {
 	@BeforeEach
 	void setUp() {
 		lenient().when(sqlGuardService.check(any(), any(), any())).thenReturn(SqlGuardResult.allow());
-		sqlExecuteNode = new SqlExecuteNode(databaseUtil, nl2SqlService, llmService, properties, sqlGuardService);
+		sqlExecuteNode = new SqlExecuteNode(databaseUtil, nl2SqlService, llmService, properties, sqlGuardService,
+				new SqlCacheService(new SqlCacheProperties(), new MemorySqlCacheStore(16), null));
 	}
 
 	@Test

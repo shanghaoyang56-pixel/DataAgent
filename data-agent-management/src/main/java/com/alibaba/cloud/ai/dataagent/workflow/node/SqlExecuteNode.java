@@ -18,7 +18,9 @@ package com.alibaba.cloud.ai.dataagent.workflow.node;
 import static com.alibaba.cloud.ai.dataagent.constant.Constant.PLAN_CURRENT_STEP;
 import static com.alibaba.cloud.ai.dataagent.constant.Constant.IS_ONLY_NL2SQL;
 import static com.alibaba.cloud.ai.dataagent.constant.Constant.SQL_EXECUTE_NODE_OUTPUT;
+import static com.alibaba.cloud.ai.dataagent.constant.Constant.SQL_CACHE_HIT;
 import static com.alibaba.cloud.ai.dataagent.constant.Constant.SQL_GENERATE_COUNT;
+import static com.alibaba.cloud.ai.dataagent.constant.Constant.TABLE_RELATION_OUTPUT;
 import static com.alibaba.cloud.ai.dataagent.constant.Constant.SQL_GENERATE_OUTPUT;
 import static com.alibaba.cloud.ai.dataagent.constant.Constant.SQL_REGENERATE_REASON;
 import static com.alibaba.cloud.ai.dataagent.constant.Constant.SQL_RESULT_LIST_MEMORY;
@@ -34,6 +36,9 @@ import com.alibaba.cloud.ai.dataagent.dto.datasource.SqlRetryDto;
 import com.alibaba.cloud.ai.dataagent.dto.planner.ExecutionStep;
 import com.alibaba.cloud.ai.dataagent.enums.TextType;
 import com.alibaba.cloud.ai.dataagent.prompt.PromptHelper;
+import com.alibaba.cloud.ai.dataagent.cache.SqlCacheKeys;
+import com.alibaba.cloud.ai.dataagent.cache.SqlCacheService;
+import com.alibaba.cloud.ai.dataagent.dto.schema.SchemaDTO;
 import com.alibaba.cloud.ai.dataagent.properties.DataAgentProperties;
 import com.alibaba.cloud.ai.dataagent.security.sql.SqlGuardResult;
 import com.alibaba.cloud.ai.dataagent.security.sql.SqlGuardService;
@@ -86,6 +91,8 @@ public class SqlExecuteNode implements NodeAction {
 	private final DataAgentProperties properties;
 
 	private final SqlGuardService sqlGuardService;
+
+	private final SqlCacheService sqlCacheService;
 
 	private static final int SAMPLE_DATA_NUMBER = 20;
 
@@ -217,7 +224,29 @@ public class SqlExecuteNode implements NodeAction {
 
 		log.info("SQL execution successful, result count: {}",
 				resultSetBO.getData() != null ? resultSetBO.getData().size() : 0);
+		storeInCache(state, currentStep, sqlQuery);
 		return new ExecutedSqlResult(resultSetBO);
+	}
+
+	/**
+	 * Cache SQL that passed the semantic check and executed successfully; step 1 only
+	 * (later steps depend on earlier results) and not when it came from the cache.
+	 */
+	private void storeInCache(OverAllState state, Integer currentStep, String sqlQuery) {
+		if (!sqlCacheService.enabled() || currentStep == null || currentStep != 1
+				|| Boolean.TRUE.equals(state.value(SQL_CACHE_HIT, false))) {
+			return;
+		}
+		try {
+			String fingerprint = SqlCacheKeys
+				.schemaFingerprint(StateUtil.getObjectValue(state, TABLE_RELATION_OUTPUT, SchemaDTO.class));
+			sqlCacheService.store(StateUtil.getStringValue(state, Constant.AGENT_ID), fingerprint,
+					StateUtil.getCanonicalQuery(state), PlanProcessUtil.getCurrentExecutionStepInstruction(state),
+					sqlQuery);
+		}
+		catch (Exception e) {
+			log.warn("SQL cache write skipped: {}", e.getMessage());
+		}
 	}
 
 	private Flux<ChatResponse> baseResultResponses(ResultSetBO resultSetBO) {
