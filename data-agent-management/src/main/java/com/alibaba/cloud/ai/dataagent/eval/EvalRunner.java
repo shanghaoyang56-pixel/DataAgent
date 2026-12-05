@@ -16,6 +16,7 @@
 package com.alibaba.cloud.ai.dataagent.eval;
 
 import com.alibaba.cloud.ai.dataagent.bo.DbConfigBO;
+import com.alibaba.cloud.ai.dataagent.cache.SqlCacheService;
 import com.alibaba.cloud.ai.dataagent.bo.schema.ResultSetBO;
 import com.alibaba.cloud.ai.dataagent.connector.DbQueryParameter;
 import com.alibaba.cloud.ai.dataagent.connector.SqlExecutor;
@@ -87,6 +88,8 @@ public class EvalRunner {
 
 	private final TableRecallEnhancer tableRecallEnhancer;
 
+	private final SqlCacheService sqlCacheService;
+
 	private final AtomicBoolean running = new AtomicBoolean(false);
 
 	public EvalRun run(String agentId, Path datasetFile, int rounds, String label) throws Exception {
@@ -123,6 +126,7 @@ public class EvalRunner {
 			recall.put(c.id(), recall(c, datasourceId));
 		}
 
+		SqlCacheService.Stats cacheBefore = sqlCacheService.stats();
 		List<EvalCaseResult> results = new ArrayList<>();
 		for (int round = 1; round <= rounds; round++) {
 			for (int i = 0; i < cases.size(); i++) {
@@ -141,11 +145,15 @@ public class EvalRunner {
 						tableRecallEnhancer.effectiveTopK(dataAgentProperties.getVectorStore().getTableTopkLimit())),
 				results);
 		Path reportDir = Path.of(evalProperties.getReportDir());
-		Path json = EvalReportWriter.writeJson(reportDir, summary, results);
+		SqlCacheService.Stats cache = sqlCacheService.enabled() ? sqlCacheService.stats().minus(cacheBefore) : null;
+		Path json = EvalReportWriter.writeJson(reportDir, summary, cache, results);
 		Path csv = EvalReportWriter.writeCsv(reportDir, summary, results);
 		log.info("Eval {} finished: EX={} (std {}), Recall@{}={}, report={}", runId, summary.ex(), summary.exStd(),
 				summary.tableTopK(), summary.recallAtK(), json.toAbsolutePath());
-		return new EvalRun(summary, json.toAbsolutePath().toString(), csv.toAbsolutePath().toString());
+		if (cache != null) {
+			log.info("Eval {} SQL cache: hit rate {}, {}", runId, cache.hitRate(), cache);
+		}
+		return new EvalRun(summary, cache, json.toAbsolutePath().toString(), csv.toAbsolutePath().toString());
 	}
 
 	private EvalCaseResult runCase(EvalCase c, int round, String agentId, GoldResult gold, Recall recall,
@@ -276,7 +284,7 @@ public class EvalRunner {
 	/**
 	 * A finished run: its summary and where the reports were written.
 	 */
-	public record EvalRun(EvalSummary summary, String jsonReport, String csvReport) {
+	public record EvalRun(EvalSummary summary, SqlCacheService.Stats sqlCache, String jsonReport, String csvReport) {
 
 	}
 
