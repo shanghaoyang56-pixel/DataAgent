@@ -35,6 +35,8 @@ import com.alibaba.cloud.ai.dataagent.dto.planner.ExecutionStep;
 import com.alibaba.cloud.ai.dataagent.enums.TextType;
 import com.alibaba.cloud.ai.dataagent.prompt.PromptHelper;
 import com.alibaba.cloud.ai.dataagent.properties.DataAgentProperties;
+import com.alibaba.cloud.ai.dataagent.security.sql.SqlGuardResult;
+import com.alibaba.cloud.ai.dataagent.security.sql.SqlGuardService;
 import com.alibaba.cloud.ai.dataagent.service.llm.LlmService;
 import com.alibaba.cloud.ai.dataagent.service.nl2sql.Nl2SqlService;
 import com.alibaba.cloud.ai.dataagent.util.ChatResponseUtil;
@@ -82,6 +84,8 @@ public class SqlExecuteNode implements NodeAction {
 	private final LlmService llmService;
 
 	private final DataAgentProperties properties;
+
+	private final SqlGuardService sqlGuardService;
 
 	private static final int SAMPLE_DATA_NUMBER = 20;
 
@@ -142,6 +146,19 @@ public class SqlExecuteNode implements NodeAction {
 				ChatResponseUtil.createPureResponse(TextType.SQL.getStartSign()),
 				ChatResponseUtil.createResponse(sqlQuery),
 				ChatResponseUtil.createPureResponse(TextType.SQL.getEndSign()));
+
+		// Guard before execution: a rejected statement is neither executed nor retried,
+		// and the empty SQL output keeps nl2sql/MCP callers from receiving it.
+		SqlGuardResult guardResult = sqlGuardService.check(sqlQuery, agentId, dbConfig);
+		if (!guardResult.allowed()) {
+			result.put(SQL_REGENERATE_REASON, SqlRetryDto.guardRejected(guardResult.reason()));
+			result.put(SQL_GENERATE_OUTPUT, "");
+			Flux<ChatResponse> rejectedFlux = Flux.concat(startFlux,
+					Flux.just(ChatResponseUtil.createResponse("SQL安全校验未通过，已拒绝执行：" + guardResult.reason())));
+			Flux<GraphResponse<StreamingOutput>> rejectedGenerator = FluxUtil
+				.createStreamingGeneratorWithMessages(this.getClass(), state, v -> result, rejectedFlux);
+			return Map.of(SQL_EXECUTE_NODE_OUTPUT, rejectedGenerator);
+		}
 
 		Mono<ExecutedSqlResult> sqlExecution = Mono
 			.fromCallable(() -> executeAndStoreResult(state, currentStep, sqlQuery, dbConfig, dbQueryParameter,

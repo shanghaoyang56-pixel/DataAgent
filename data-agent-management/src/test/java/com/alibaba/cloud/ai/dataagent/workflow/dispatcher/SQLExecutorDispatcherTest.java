@@ -17,6 +17,7 @@ package com.alibaba.cloud.ai.dataagent.workflow.dispatcher;
 
 import com.alibaba.cloud.ai.dataagent.dto.datasource.SqlRetryDto;
 import com.alibaba.cloud.ai.graph.OverAllState;
+import com.alibaba.cloud.ai.graph.StateGraph;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -57,6 +58,14 @@ class SQLExecutorDispatcherTest {
 		state.updateState(Map.of(SQL_REGENERATE_REASON, SqlRetryDto.semantic("semantic issue")));
 
 		assertEquals(PLAN_EXECUTOR_NODE, dispatcher.apply(state));
+	}
+
+	@Test
+	void apply_guardRejected_endsWorkflowWithoutRetry() {
+		OverAllState state = new OverAllState();
+		state.updateState(Map.of(SQL_REGENERATE_REASON, SqlRetryDto.guardRejected("只允许 SELECT 查询")));
+
+		assertEquals(StateGraph.END, dispatcher.apply(state));
 	}
 
 	@Test

@@ -15,7 +15,24 @@
  */
 package com.alibaba.cloud.ai.dataagent.dto.datasource;
 
-public record SqlRetryDto(String reason, boolean semanticFail, boolean sqlExecuteFail) {
+/**
+ * Why the SQL step must be redone, or must stop.
+ *
+ * @param reason explanation passed back to the generator or shown to the user
+ * @param semanticFail the semantic check failed: regenerate
+ * @param sqlExecuteFail execution failed: regenerate with the error
+ * @param guardRejected the SQL guard rejected the statement: do not execute, do not
+ * retry, end the run
+ */
+public record SqlRetryDto(String reason, boolean semanticFail, boolean sqlExecuteFail, boolean guardRejected) {
+
+	public SqlRetryDto(String reason, boolean semanticFail, boolean sqlExecuteFail) {
+		this(reason, semanticFail, sqlExecuteFail, false);
+	}
+
+	public static SqlRetryDto guardRejected(String reason) {
+		return new SqlRetryDto(reason, false, false, true);
+	}
 
 	public static SqlRetryDto semantic(String reason) {
 		return new SqlRetryDto(reason, true, false);

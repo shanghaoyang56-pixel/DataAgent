@@ -41,6 +41,10 @@ spring:
           dataset-dir: eval/datasets
           report-dir: eval/reports
           max-rounds: 5
+        sql-guard:
+          # Parse generated SQL before execution; only single SELECT statements on the agent's tables run.
+          enabled: true
+          table-whitelist: true
         vector-store:
           table-topk-limit: 10
           table-similarity-threshold: 0.2
