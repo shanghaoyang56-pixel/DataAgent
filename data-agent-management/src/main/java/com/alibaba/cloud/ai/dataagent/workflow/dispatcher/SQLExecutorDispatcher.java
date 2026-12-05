@@ -21,6 +21,8 @@ import com.alibaba.cloud.ai.graph.action.EdgeAction;
 import com.alibaba.cloud.ai.dataagent.util.StateUtil;
 import lombok.extern.slf4j.Slf4j;
 
+import static com.alibaba.cloud.ai.graph.StateGraph.END;
+
 import static com.alibaba.cloud.ai.dataagent.constant.Constant.*;
 
 /**
@@ -32,6 +34,10 @@ public class SQLExecutorDispatcher implements EdgeAction {
 	@Override
 	public String apply(OverAllState state) {
 		SqlRetryDto retryDto = StateUtil.getObjectValue(state, SQL_REGENERATE_REASON, SqlRetryDto.class);
+		if (retryDto.guardRejected()) {
+			log.warn("SQL被安全校验拒绝，结束流程：{}", retryDto.reason());
+			return END;
+		}
 		if (retryDto.sqlExecuteFail()) {
 			log.warn("SQL运行失败，需要重新生成！");
 			return SQL_GENERATE_NODE;
