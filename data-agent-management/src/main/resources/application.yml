@@ -9,6 +9,12 @@ springdoc:
 
 # 存储 DataAgent 业务数据的数据库，并非Agent分析数据的来源
 spring:
+  autoconfigure:
+    # Redis is only used by the optional SQL cache (sql-cache.store=REDIS), which builds its own connection
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisReactiveAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
   codec:
     # Python workflow timelines can contain generated code, result data and the final report.
     max-in-memory-size: 10MB
@@ -45,6 +51,20 @@ spring:
           # Parse generated SQL before execution; only single SELECT statements on the agent's tables run.
           enabled: true
           table-whitelist: true
+        sql-cache:
+          # Reuse SQL of step 1 for a repeated question over the same recalled schema. Off by default.
+          enabled: ${DATA_AGENT_SQL_CACHE_ENABLED:false}
+          store: ${DATA_AGENT_SQL_CACHE_STORE:MEMORY}
+          ttl: 7d
+          memory-max-entries: 10000
+          redis:
+            host: ${REDIS_HOST:localhost}
+            port: ${REDIS_PORT:6379}
+            password: ${REDIS_PASSWORD:}
+            database: 0
+          semantic:
+            enabled: ${DATA_AGENT_SQL_CACHE_SEMANTIC:false}
+            threshold: 0.95
         schema-recall:
           # COMMENT = upstream (table comment only); ENRICHED adds column names and comments. Re-initialize the datasource after changing it.
           table-doc-mode: ${DATA_AGENT_TABLE_DOC_MODE:COMMENT}

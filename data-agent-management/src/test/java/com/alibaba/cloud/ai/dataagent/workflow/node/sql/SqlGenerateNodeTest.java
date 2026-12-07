@@ -15,6 +15,9 @@
  */
 package com.alibaba.cloud.ai.dataagent.workflow.node.sql;
 
+import com.alibaba.cloud.ai.dataagent.cache.MemorySqlCacheStore;
+import com.alibaba.cloud.ai.dataagent.cache.SqlCacheProperties;
+import com.alibaba.cloud.ai.dataagent.cache.SqlCacheService;
 import com.alibaba.cloud.ai.dataagent.dto.datasource.SqlRetryDto;
 import com.alibaba.cloud.ai.dataagent.dto.prompt.SqlGenerationDTO;
 import com.alibaba.cloud.ai.dataagent.support.GraphNodeTestSupport.NodeExecution;
@@ -97,7 +100,8 @@ class SqlGenerateNodeTest {
 
 	@BeforeEach
 	void setUp() {
-		sqlGenerateNode = new SqlGenerateNode(nl2SqlService, properties);
+		sqlGenerateNode = new SqlGenerateNode(nl2SqlService, properties,
+				new SqlCacheService(new SqlCacheProperties(), new MemorySqlCacheStore(16), null));
 	}
 
 	private OverAllState createTestState() {
@@ -124,6 +128,52 @@ class SqlGenerateNodeTest {
 	private void stubGeneratedSql(String sql) {
 		when(nl2SqlService.generateSql(any())).thenReturn(Flux.just(sql));
 		when(nl2SqlService.sqlTrim(any())).thenAnswer(invocation -> invocation.getArgument(0));
+	}
+
+	@Test
+	void cacheHit_onFirstAttemptOfStep1_skipsLlmGeneration() throws Exception {
+		SqlCacheProperties cacheProps = new SqlCacheProperties();
+		cacheProps.setEnabled(true);
+		SqlCacheService cache = new SqlCacheService(cacheProps, new MemorySqlCacheStore(16), null);
+		SqlGenerateNode node = new SqlGenerateNode(nl2SqlService, properties, cache);
+		OverAllState state = createTestState();
+		state.registerKeyAndStrategy(AGENT_ID, new ReplaceStrategy());
+		setupBasicState(state);
+		state.updateState(Map.of(AGENT_ID, "1"));
+		when(properties.getMaxSqlRetryCount()).thenReturn(10);
+		when(nl2SqlService.sqlTrim(any())).thenAnswer(invocation -> invocation.getArgument(0));
+		String fingerprint = com.alibaba.cloud.ai.dataagent.cache.SqlCacheKeys
+			.schemaFingerprint(com.alibaba.cloud.ai.dataagent.util.StateUtil.getObjectValue(state,
+					TABLE_RELATION_OUTPUT, com.alibaba.cloud.ai.dataagent.dto.schema.SchemaDTO.class));
+		cache.store("1", fingerprint, "查询所有用户信息", "SQL生成", "SELECT id, name FROM users");
+
+		NodeExecution execution = execute(node.apply(state), SQL_GENERATE_OUTPUT);
+
+		verify(nl2SqlService, never()).generateSql(any());
+		assertEquals("SELECT id, name FROM users", execution.finalResult().get(SQL_GENERATE_OUTPUT));
+		assertEquals(true, execution.finalResult().get(SQL_CACHE_HIT));
+		assertTrue(execution.streamedText().contains("命中SQL缓存"));
+		assertEquals(1, cache.stats().exactHits());
+	}
+
+	@Test
+	void cacheEnabled_butRetryAfterExecutionFailure_regenerates() throws Exception {
+		SqlCacheProperties cacheProps = new SqlCacheProperties();
+		cacheProps.setEnabled(true);
+		SqlCacheService cache = new SqlCacheService(cacheProps, new MemorySqlCacheStore(16), null);
+		SqlGenerateNode node = new SqlGenerateNode(nl2SqlService, properties, cache);
+		OverAllState state = createTestState();
+		setupBasicState(state);
+		state.updateState(Map.of(SQL_REGENERATE_REASON, SqlRetryDto.sqlExecute("Unknown column"), SQL_GENERATE_OUTPUT,
+				"SELECT bad FROM users"));
+		when(properties.getMaxSqlRetryCount()).thenReturn(10);
+		stubGeneratedSql("SELECT id FROM users");
+
+		NodeExecution execution = execute(node.apply(state), SQL_GENERATE_OUTPUT);
+
+		verify(nl2SqlService).generateSql(any());
+		assertEquals(false, execution.finalResult().get(SQL_CACHE_HIT));
+		assertEquals(0, cache.stats().misses() + cache.stats().exactHits());
 	}
 
 	@Test
