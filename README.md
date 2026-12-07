@@ -33,6 +33,8 @@
 
 <br/>
 
+> **二次开发版本**：本仓库在上游基础上新增了 NL2SQL 评测框架、Schema 召回增强（表文档增强 + Rerank）、SqlGuard SQL 安全执行、两级 SQL 缓存。除 SqlGuard 外均默认关闭。详见 [二次开发说明](docs/FORK_NOTES.md)。
+
 ## 📖 项目简介
 
 **DataAgent** 是一个基于 **Spring AI Alibaba Graph** 打造的企业级智能数据分析 Agent。它超越了传统的 Text-to-SQL 工具，进化为一个能够执行 **Python 深度分析**、生成 **多维度图表报告** 的 AI 智能数据分析师。

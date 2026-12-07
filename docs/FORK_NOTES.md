@@ -1,0 +1,118 @@
+# 二次开发说明
+
+本仓库 fork 自 [spring-ai-alibaba/DataAgent](https://github.com/spring-ai-alibaba/DataAgent)（基线 commit `27e7baa`，2026-09-20），在上游的 NL2SQL 工作流上补齐了四处空白：**评测、Schema 召回、SQL 安全、SQL 缓存**。
+
+SqlGuard 默认开启，其余新增能力默认关闭，关闭时行为和上游一致。所以可以先跑出基线，再逐项打开做对照实验。
+
+| 模块 | 解决的问题 | 代码 | PR |
+| --- | --- | --- | --- |
+| A. 评测框架 | 上游没有任何准确率评测，改动效果无法量化 | `eval/` | [#1](https://github.com/shanghaoyang56-pixel/DataAgent/pull/1) |
+| C. SQL 安全执行 | 生成的 SQL 直接在业务库执行，不校验语句类型 | `security/sql/` | [#2](https://github.com/shanghaoyang56-pixel/DataAgent/pull/2) |
+| B. Schema 召回增强 | 表向量只用表注释；`useRerank` 字段定义了但从未被读取 | `recall/` | [#3](https://github.com/shanghaoyang56-pixel/DataAgent/pull/3) |
+| D. SQL 缓存 | 重复问题每次都要重新生成 SQL | `cache/` | [#4](https://github.com/shanghaoyang56-pixel/DataAgent/pull/4) |
+
+代码路径都在 `data-agent-management/src/main/java/com/alibaba/cloud/ai/dataagent/` 下。
+
+## 改动在工作流中的位置
+
+```mermaid
+flowchart LR
+    Q[用户问题] --> IR[意图识别] --> ER[证据召回] --> QE[Query 改写]
+    QE --> SR[Schema 召回]
+    SR --> TR[表关系] --> FA[可行性评估] --> PL[规划]
+    PL --> SG[SQL 生成]
+    SG --> SC[语义一致性校验] --> SE[SQL 执行]
+    SE -->|执行失败| SG
+    SE -->|成功| NEXT[下一步 / Python 分析 / 报告]
+
+    SR -.-> B1["B. 表文档增强<br/>Rerank 精排"]
+    SG -.-> D1["D. 查缓存<br/>第 1 步首次生成"]
+    SE -.-> C1["C. SqlGuard<br/>拒绝即结束"]
+    SE -.-> D2["D. 执行成功后写缓存"]
+    C1 -->|拒绝| STOP([结束])
+    A1["A. 评测框架<br/>POST /api/eval/run"] -.->|调用 nl2sql 入口| Q
+
+    classDef added fill:#e8f1ff,stroke:#2f6feb,stroke-width:2px;
+    class B1,D1,C1,D2,A1 added;
+```
+
+蓝色为新增部分。新逻辑都放在新增的包里，上游类只做接入：`SchemaServiceImpl`、`DocumentConverterUtil`、`SqlGenerateNode`、`SqlExecuteNode`、`SQLExecutorDispatcher`、`SqlRetryDto`、`Constant` 和 `DataAgentConfiguration`（新增一个状态 key 和一条 END 边）。
+
+## 各模块要点
+
+### A. 评测框架
+
+- 输入是 JSONL 题集，每题包含问题、标准 SQL、必须召回的表、分类、是否要求拒答。
+- 指标：**执行准确率 EX**（比较结果集，不比较 SQL 文本），**表召回 Recall@K**，平均与 P95 延迟，失败原因分布，缓存命中统计。
+- 比较规则：忽略列名和列顺序，数值保留 4 位小数，只有 `ordered` 题才比较行顺序。
+- 多轮运行取均值并报告标准差，用来区分"真的变好了"和"模型随机波动"。
+- 题集格式和运行方法见 [`data-agent-management/eval/README.md`](../data-agent-management/eval/README.md)。
+
+### B. Schema 召回增强
+
+- **B1 表文档增强**：向量化文本从"表注释"扩展为"表名 + 表注释 + 字段名(字段注释)"，主键在前，超长时只截断字段列表。
+- **B2 Rerank 精排**：先放宽向量召回（top 20、阈值 0.1），再用百炼 text-rerank 重新打分，保留前 8 个；超时或出错时退回向量顺序。
+
+### C. SQL 安全执行（SqlGuard）
+
+- 用 Druid 把 SQL 解析成 AST，只放行单条 SELECT；禁止 `INTO`、加锁读、危险函数（SLEEP、LOAD_FILE、pg_read_file、xp_cmdshell 等）、系统库、跨库访问，以及不在已选表范围内的表。
+- 解析失败一律拒绝（fail closed）；被拒的 SQL 不执行、不重试，流程直接结束。
+- 应用层校验和数据库只读账号两层同时使用。
+
+### D. SQL 缓存
+
+- 一级精确匹配（内存 LRU 或 Redis），二级语义匹配（复用向量库，相似度 ≥ 0.95，并且数字、年份、编码、"今年/去年""最多/最少"等实体必须完全一致）。
+- 只在计划第 1 步的首次生成时查缓存，只有通过语义校验并执行成功的 SQL 才写入；缓存 key 里包含召回 schema 的指纹，表结构变了自动失效。
+- 只缓存 SQL，不缓存结果；命中后语义校验、SqlGuard 和数据库执行照常进行。
+
+## 新增配置
+
+前缀都是 `spring.ai.alibaba.data-agent`，括号里是对应的环境变量。
+
+| 配置 | 默认值 | 说明 |
+| --- | --- | --- |
+| `eval.enabled`（`DATA_AGENT_EVAL_ENABLED`） | false | 开启评测接口，仅限开发环境 |
+| `sql-guard.enabled` | true | SQL 执行前校验 |
+| `sql-guard.table-whitelist` | true | 只允许数据源已选中的表 |
+| `schema-recall.table-doc-mode`（`DATA_AGENT_TABLE_DOC_MODE`） | COMMENT | `ENRICHED` 开启表文档增强，改完要重新初始化数据源 |
+| `schema-recall.rerank.enabled`（`DATA_AGENT_RERANK_ENABLED`） | false | 开启 Rerank |
+| `schema-recall.rerank.endpoint` / `model` / `api-key` | 百炼北京 / gte-rerank-v2 / `DASHSCOPE_API_KEY` | Rerank 服务 |
+| `sql-cache.enabled`（`DATA_AGENT_SQL_CACHE_ENABLED`） | false | 开启 SQL 缓存 |
+| `sql-cache.store`（`DATA_AGENT_SQL_CACHE_STORE`） | MEMORY | `REDIS` 时读取 `REDIS_HOST` 等配置 |
+| `sql-cache.semantic.enabled`（`DATA_AGENT_SQL_CACHE_SEMANTIC`） | false | 开启语义缓存 |
+
+## 实验结果
+
+> 数字待补：需要接入真实业务库、写好题集后运行。每组 `rounds=3`，取均值 ± 标准差。
+
+**召回实验**
+
+| 组 | 表文档 | Rerank | Recall@K | EX | P95 延迟 |
+| --- | --- | --- | --- | --- | --- |
+| 基线 | COMMENT | 关 | 待测 | 待测 | 待测 |
+| B1 | ENRICHED | 关 | 待测 | 待测 | 待测 |
+| B2 | COMMENT | 开 | 待测 | 待测 | 待测 |
+| B1+B2 | ENRICHED | 开 | 待测 | 待测 | 待测 |
+
+**安全实验**
+
+| 指标 | 结果 |
+| --- | --- |
+| 注入/越权题拦截率 | 待测 |
+| 开启 SqlGuard 后其余题 EX 变化（是否误拦） | 待测 |
+
+**成本实验**
+
+| 实验 | 结果 |
+| --- | --- |
+| 缓存命中率（第 2、3 轮） | 待测 |
+| 只改年份/方向词的改写题误命中数 | 待测（应为 0） |
+| 命中时延迟降幅 | 待测 |
+| 重试上限 10 → 3：EX 变化 / 延迟变化 | 待测 |
+
+## 已知限制
+
+- Druid 无法解析的方言语法（如 PostgreSQL `COPY`）会被 SqlGuard 拒绝；未选表时，不带 schema 前缀的 PostgreSQL 系统视图只能靠只读账号拦截。
+- Rerank 接口地址按地域和业务空间区分，默认地址不一定适用于你的账号。
+- 缓存只省掉 SQL 生成这一次调用，意图识别、规划、语义校验仍然照常调用模型。
+- 按节点统计 token 消耗没有单独实现，可以在 Langfuse 的节点级 trace 中查看。
