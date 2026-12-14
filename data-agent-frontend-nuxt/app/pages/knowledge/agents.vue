@@ -18,7 +18,7 @@
 	<section class="page-shell">
 		<header class="d-flex align-center justify-space-between mb-8">
 			<div>
-				<h1 class="text-h4 font-weight-bold mb-1" style="color: #1565c0">
+				<h1 class="text-h4 font-weight-bold mb-1" style="color: var(--da-accent-hover)">
 					智能体知识库
 				</h1>
 				<p class="text-body-2 text-medium-emphasis">
@@ -28,7 +28,7 @@
 			<div class="d-flex ga-3">
 				<v-btn
 					class="text-none bg-white"
-					style="border-color: #e2e8f0"
+					style="border-color: var(--da-border-strong)"
 					variant="outlined"
 					prepend-icon="mdi-refresh"
 					:loading="loading"
@@ -46,7 +46,7 @@
 					筛选
 				</v-btn>
 				<v-btn
-					color="blue-darken-3"
+					color="primary"
 					prepend-icon="mdi-plus"
 					class="text-none px-6"
 					elevation="0"
@@ -86,7 +86,7 @@
 				<div
 					v-show="filterVisible"
 					class="mt-4 pt-4"
-					style="border-top: 1px solid #e2e8f0"
+					style="border-top: 1px solid var(--da-border-strong)"
 				>
 					<div class="d-flex flex-wrap ga-3">
 						<v-select
@@ -254,7 +254,7 @@
 							点击「添加知识」为智能体补充知识资源
 						</p>
 						<v-btn
-							color="blue-darken-3"
+							color="primary"
 							prepend-icon="mdi-plus"
 							class="text-none"
 							elevation="0"
@@ -268,7 +268,7 @@
 
 			<div
 				class="d-flex align-center justify-end ga-4 px-4 py-4"
-				style="border-top: 1px solid #e2e8f0"
+				style="border-top: 1px solid var(--da-border-strong)"
 			>
 				<v-select
 					:model-value="queryParams.pageSize"
@@ -470,7 +470,7 @@
 						>取消</v-btn
 					>
 					<v-btn
-						color="blue-darken-3"
+						color="primary"
 						class="text-none px-6"
 						elevation="0"
 						:loading="saveLoading"

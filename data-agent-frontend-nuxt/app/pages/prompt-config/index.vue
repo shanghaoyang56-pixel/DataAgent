@@ -23,7 +23,7 @@
 			<template #actions>
 				<v-btn
 					class="text-none bg-white"
-					style="border-color: #e2e8f0"
+					style="border-color: var(--da-border-strong)"
 					variant="outlined"
 					prepend-icon="mdi-refresh"
 					:loading="loading"
@@ -52,7 +52,7 @@
 					批量禁用
 				</v-btn>
 				<v-btn
-					color="blue-darken-3"
+					color="primary"
 					prepend-icon="mdi-plus"
 					class="text-none px-6"
 					elevation="0"
@@ -225,7 +225,7 @@
 							点击「添加配置」开始创建增强提示词
 						</p>
 						<v-btn
-							color="blue-darken-3"
+							color="primary"
 							prepend-icon="mdi-plus"
 							class="text-none"
 							elevation="0"
@@ -343,7 +343,7 @@
 						>取消</v-btn
 					>
 					<v-btn
-						color="blue-darken-3"
+						color="primary"
 						class="text-none px-6"
 						elevation="0"
 						:loading="saveLoading"
@@ -394,7 +394,7 @@
 						>取消</v-btn
 					>
 					<v-btn
-						color="blue-darken-3"
+						color="primary"
 						class="text-none"
 						elevation="0"
 						@click="updatePriority"

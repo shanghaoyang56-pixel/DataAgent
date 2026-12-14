@@ -30,7 +30,7 @@
 					prepend-icon="mdi-refresh"
 					:loading="loading"
 					class="text-none"
-					style="border-color: #e2e8f0"
+					style="border-color: var(--da-border-strong)"
 					@click="fetchConfigs"
 				>
 					刷新
@@ -49,15 +49,13 @@
 
 		<!-- Tab Navigation (Segmented Toggle) -->
 		<div class="d-flex justify-center mb-8">
-			<v-btn-toggle
-				v-model="activeTab"
-				mandatory
-				rounded="pill"
-				color="primary"
-				class="segmented-toggle border"
-				density="comfortable"
-				variant="flat"
-			>
+				<v-btn-toggle
+					v-model="activeTab"
+					mandatory
+					class="segmented-control"
+					density="comfortable"
+					variant="flat"
+				>
 				<v-btn
 					value="CHAT"
 					variant="flat"
@@ -117,7 +115,7 @@
 								<div class="pa-5 d-flex align-center">
 									<!-- Icon -->
 									<v-avatar
-										:color="model.isActive ? 'primary' : 'grey-lighten-4'"
+										:color="model.isActive ? 'secondary' : 'grey-lighten-4'"
 										:class="{ 'text-white': model.isActive }"
 										size="48"
 										rounded="lg"
@@ -142,8 +140,8 @@
 											<v-chip
 												v-if="model.isActive"
 												size="x-small"
-												color="primary"
-												variant="flat"
+												color="secondary"
+												variant="tonal"
 												class="px-2 font-weight-bold d-inline-flex align-center"
 											>
 												<span class="breathing-dot"></span>
@@ -183,7 +181,7 @@
 											variant="outlined"
 											size="small"
 											class="text-none"
-											style="border-color: #e2e8f0"
+											style="border-color: var(--da-border-strong)"
 											:loading="testingId === model.id"
 											@click="handleTestConnection(model)"
 										>
@@ -665,37 +663,39 @@ onMounted(fetchConfigs);
 
 <style scoped>
 .model-config-container {
-	background-color: #f8fafc;
+	background-color: #ffffff;
 	min-height: 100%;
 }
 
 .text-slate-900 {
-	color: #0f172a;
+	color: var(--da-text-1);
 }
 
 .model-item-card {
-	transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-	border: 1px solid #e2e8f0 !important;
+	transition:
+		box-shadow 0.2s ease,
+		border-color 0.2s ease;
+	border: 1px solid var(--da-border) !important;
 	background-color: #ffffff !important;
 }
 
 .model-item-card:hover {
-	border-color: #94a3b8 !important;
-	transform: translateY(-2px);
-	box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+	border-color: var(--da-border-strong) !important;
+	box-shadow: var(--da-shadow-md);
 }
 
+/* 默认模型：深一点的边框加浅灰底，不用高饱和色 */
 .model-item-card.is-active {
-	border-color: #2563eb !important;
-	background-color: #f0f7ff !important;
+	border-color: rgba(0, 0, 0, 0.24) !important;
+	background-color: var(--da-gray-1) !important;
 }
 
 .border-dashed {
-	border: 2px dashed #e2e8f0 !important;
+	border: 1.5px dashed var(--da-border-strong) !important;
 }
 
 .v-tabs {
-	border-bottom: 1px solid #e2e8f0;
+	border-bottom: 1px solid var(--da-border);
 }
 
 .v-tab {
@@ -734,25 +734,32 @@ onMounted(fetchConfigs);
 	width: 100%; /* 保持宽度一致，防止绝对定位后缩成一团 */
 }
 
-/* 分段开关样式优化 */
+/* 分段开关：灰色轨道 + 白色选中块 */
 .segmented-control {
-	background-color: #f1f5f9 !important;
+	background-color: var(--da-gray-2) !important;
 	padding: 4px !important;
 	height: 48px !important;
 	border: none !important;
+	border-radius: var(--da-radius-xl) !important;
 }
 
 .segmented-control .v-btn {
+	/* 选中的白底由下面的规则自己画，关掉 Vuetify 的灰色蒙层 */
+	--v-hover-opacity: 0;
+	--v-activated-opacity: 0;
 	border: none !important;
 	height: 40px !important;
-	font-weight: 600 !important;
-	letter-spacing: 0.02em !important;
-	color: #64748b !important;
+	font-weight: 500 !important;
+	letter-spacing: 0 !important;
+	color: var(--da-text-3) !important;
+	border-radius: var(--da-radius-lg) !important;
 }
 
+.segmented-control .v-btn--active,
 .segmented-control .v-btn--selected {
 	background-color: #ffffff !important;
-	color: #0f172a !important;
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05) !important;
+	color: var(--da-text-1) !important;
+	font-weight: 600 !important;
+	box-shadow: var(--da-shadow-sm) !important;
 }
 </style>

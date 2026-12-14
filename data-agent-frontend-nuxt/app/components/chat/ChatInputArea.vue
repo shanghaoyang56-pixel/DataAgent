@@ -27,9 +27,9 @@
 						:class="{ disabled: store.isStreaming }"
 						@click="toggleDsMenu"
 					>
-						<v-icon size="13" color="#64748b">mdi-database-outline</v-icon>
+						<v-icon size="13" color="grey-darken-1">mdi-database-outline</v-icon>
 						<span>{{ store.activeDatasource?.name || '选择数据库' }}</span>
-						<v-icon size="13" color="#94a3b8">{{ showDsMenu ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
+						<v-icon size="13" color="grey-darken-1">{{ showDsMenu ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
 					</div>
 					<div v-if="showDsMenu" class="chip-dropdown">
 						<div
@@ -52,9 +52,9 @@
 						:class="{ disabled: store.isStreaming || store.chatModels.length === 0 }"
 						@click="toggleModelMenu"
 					>
-						<v-icon size="13" color="#3b82f6">mdi-lightning-bolt</v-icon>
+						<v-icon size="13" color="primary">mdi-lightning-bolt</v-icon>
 						<span>{{ store.activeModelConfig?.modelName || '选择AI模型' }}</span>
-						<v-icon size="13" color="#94a3b8">{{ showModelMenu ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
+						<v-icon size="13" color="grey-darken-1">{{ showModelMenu ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
 					</div>
 					<div v-if="showModelMenu" class="chip-dropdown">
 						<div
@@ -251,7 +251,7 @@ onUnmounted(() => document.removeEventListener('click', closeMenus));
 .input-area {
 	flex-shrink: 0;
 	background: white;
-	border-top: 1px solid #e8edf2;
+	border-top: 1px solid var(--da-border-strong);
 	padding: 12px 32px 16px;
 }
 
@@ -275,30 +275,30 @@ onUnmounted(() => document.removeEventListener('click', closeMenus));
 	align-items: center;
 	gap: 5px;
 	padding: 4px 10px;
-	background: #f1f5f9;
-	border: 1px solid #e2e8f0;
+	background: var(--da-gray-2);
+	border: 1px solid var(--da-border-strong);
 	border-radius: 20px;
 	font-size: 12.5px;
-	color: #475569;
+	color: var(--da-text-2);
 	cursor: pointer;
 	user-select: none;
 	white-space: nowrap;
 	transition: border-color 0.1s, background 0.1s;
 }
 .status-chip:hover:not(.disabled) {
-	border-color: #94a3b8;
+	border-color: var(--da-text-4);
 }
 .status-chip.disabled {
 	opacity: 0.5;
 	cursor: not-allowed;
 }
 .status-chip--model {
-	background: #eff6ff;
-	border-color: #bfdbfe;
-	color: #1d4ed8;
+	background: #ffffff;
+	border-color: var(--da-border-strong);
+	color: var(--da-text-1);
 }
 .status-chip--model:hover:not(.disabled) {
-	border-color: #93c5fd;
+	border-color: var(--da-accent);
 }
 
 .chip-dropdown {
@@ -307,9 +307,9 @@ onUnmounted(() => document.removeEventListener('click', closeMenus));
 	left: 0;
 	z-index: 999;
 	background: white;
-	border: 1px solid #e2e8f0;
+	border: 1px solid var(--da-border-strong);
 	border-radius: 10px;
-	box-shadow: 0 4px 16px rgba(0,0,0,0.10);
+	box-shadow: var(--da-shadow-lg);
 	min-width: 200px;
 	max-width: 300px;
 	max-height: 280px;
@@ -324,16 +324,16 @@ onUnmounted(() => document.removeEventListener('click', closeMenus));
 	gap: 8px;
 	padding: 7px 14px;
 	font-size: 13px;
-	color: #334155;
+	color: var(--da-text-2);
 	cursor: pointer;
 	transition: background 0.1s;
 }
 .chip-dropdown-item:hover {
-	background: #f1f5f9;
+	background: var(--da-gray-2);
 }
 .chip-dropdown-item.active {
-	background: #eff6ff;
-	color: #2563eb;
+	background: var(--da-accent-soft);
+	color: var(--da-accent);
 	font-weight: 500;
 }
 .item-name {
@@ -345,23 +345,23 @@ onUnmounted(() => document.removeEventListener('click', closeMenus));
 .item-tag {
 	flex-shrink: 0;
 	font-size: 11px;
-	color: #94a3b8;
-	background: #f1f5f9;
+	color: var(--da-text-4);
+	background: var(--da-gray-2);
 	border-radius: 4px;
 	padding: 1px 5px;
 }
 
 /* ── Textarea ────────────────────────────────────────────────────────────────── */
 .textarea-wrap {
-	background: #f8fafc;
-	border: 1.5px solid #e2e8f0;
-	border-radius: 14px;
+	background: #ffffff;
+	border: 1px solid var(--da-border-strong);
+	border-radius: var(--da-radius-2xl);
 	overflow: hidden;
 	transition: border-color 0.15s;
 }
 .textarea-wrap:focus-within {
-	border-color: #3b82f6;
-	background: #fff;
+	border-color: var(--da-accent);
+	box-shadow: 0 0 0 3px var(--da-accent-soft);
 }
 .chat-textarea {
 	display: block;
@@ -373,13 +373,13 @@ onUnmounted(() => document.removeEventListener('click', closeMenus));
 	resize: vertical;
 	font-size: 14.5px;
 	line-height: 1.6;
-	color: #1e293b;
+	color: var(--da-text-1);
 	font-family: inherit;
 	min-height: 80px;
 	max-height: 300px;
 }
 .chat-textarea::placeholder {
-	color: #94a3b8;
+	color: var(--da-text-4);
 }
 .chat-textarea:disabled {
 	opacity: 0.6;
@@ -411,23 +411,23 @@ onUnmounted(() => document.removeEventListener('click', closeMenus));
 	align-items: center;
 	gap: 4px;
 	padding: 3px 10px;
-	background: #f8fafc;
-	border: 1px solid #e2e8f0;
+	background: var(--da-gray-1);
+	border: 1px solid var(--da-border-strong);
 	border-radius: 16px;
 	font-size: 12px;
-	color: #64748b;
+	color: var(--da-text-3);
 	cursor: pointer;
 	transition: border-color 0.1s, background 0.1s;
 	user-select: none;
 }
 .option-chip:hover {
-	border-color: #3b82f6;
-	color: #3b82f6;
+	border-color: var(--da-accent);
+	color: var(--da-accent);
 }
 .option-chip.active {
-	background: #eff6ff;
-	border-color: #3b82f6;
-	color: #2563eb;
+	background: var(--da-accent-soft);
+	border-color: var(--da-accent);
+	color: var(--da-accent);
 }
 .hidden-checkbox {
 	position: absolute;
@@ -442,18 +442,18 @@ onUnmounted(() => document.removeEventListener('click', closeMenus));
 	align-items: center;
 	gap: 8px;
 	padding: 10px 24px;
-	background: #2563eb;
+	background: var(--da-accent);
 	color: white;
 	border: none;
-	border-radius: 24px;
+	border-radius: var(--da-radius-xl);
 	font-size: 14px;
-	font-weight: 600;
+	font-weight: 500;
 	cursor: pointer;
 	transition: background 0.15s, opacity 0.15s;
 	white-space: nowrap;
 }
 .send-btn:hover:not(:disabled) {
-	background: #1d4ed8;
+	background: var(--da-accent-hover);
 }
 .send-btn:disabled {
 	opacity: 0.4;
@@ -472,7 +472,7 @@ onUnmounted(() => document.removeEventListener('click', closeMenus));
 	background: #ef4444;
 	color: white;
 	border: none;
-	border-radius: 24px;
+	border-radius: var(--da-radius-xl);
 	font-size: 14px;
 	font-weight: 600;
 	cursor: pointer;
@@ -507,7 +507,7 @@ onUnmounted(() => document.removeEventListener('click', closeMenus));
 	font-size: 13px;
 	resize: none;
 	outline: none;
-	color: #1e293b;
+	color: var(--da-text-1);
 	font-family: inherit;
 	margin-bottom: 8px;
 }
@@ -527,7 +527,7 @@ onUnmounted(() => document.removeEventListener('click', closeMenus));
 	transition: opacity 0.1s;
 }
 .feedback-btn--accept {
-	background: #22c55e;
+	background: #10b981;
 	color: white;
 }
 .feedback-btn--reject {

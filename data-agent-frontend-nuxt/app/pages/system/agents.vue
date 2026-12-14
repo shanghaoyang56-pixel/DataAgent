@@ -30,7 +30,7 @@
 					prepend-icon="mdi-refresh"
 					:loading="loading"
 					class="text-none"
-					style="border-color: #e2e8f0"
+					style="border-color: var(--da-border-strong)"
 					@click="loadAgents"
 				>
 					刷新
@@ -318,7 +318,7 @@
 				<v-card-actions class="pa-4 d-flex justify-end ga-2">
 					<v-btn variant="outlined" class="text-none px-6" @click="closeEditDialog">取消</v-btn>
 					<v-btn
-						color="blue-darken-3"
+						color="primary"
 						class="text-none px-6"
 						elevation="0"
 						:loading="saveLoading"
@@ -561,16 +561,16 @@ onMounted(() => { loadAgents(); });
 
 <style scoped>
 .agents-container {
-	background-color: #f8fafc;
+	background-color: var(--da-gray-1);
 	min-height: 100%;
 }
 
 .text-slate-900 {
-	color: #0f172a;
+	color: var(--da-text-1);
 }
 
 .filter-toggle {
-	background-color: #f1f5f9 !important;
+	background-color: var(--da-gray-2) !important;
 	padding: 4px !important;
 }
 
@@ -579,6 +579,6 @@ onMounted(() => { loadAgents(); });
 }
 
 .search-field {
-	border-color: #e2e8f0;
+	border-color: var(--da-border-strong);
 }
 </style>

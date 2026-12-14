@@ -95,7 +95,7 @@ const errorMsg = computed(() => props.data?.resultSet?.errorMsg || '');
 }
 .result-empty {
 	text-align: center;
-	color: #94a3b8;
+	color: var(--da-text-4);
 	padding: 16px;
 	font-size: 13px;
 }
@@ -104,12 +104,12 @@ const errorMsg = computed(() => props.data?.resultSet?.errorMsg || '');
 	justify-content: space-between;
 	align-items: center;
 	padding: 8px 12px;
-	background: #f8fafc;
-	border-bottom: 1px solid #e8edf2;
+	background: var(--da-gray-1);
+	border-bottom: 1px solid var(--da-border-strong);
 }
 .result-count {
 	font-size: 12px;
-	color: #64748b;
+	color: var(--da-text-3);
 }
 .pagination {
 	display: flex;
@@ -118,7 +118,7 @@ const errorMsg = computed(() => props.data?.resultSet?.errorMsg || '');
 }
 .pagination-info {
 	font-size: 11.5px;
-	color: #64748b;
+	color: var(--da-text-3);
 	padding: 0 4px;
 }
 .page-btn {
@@ -128,13 +128,13 @@ const errorMsg = computed(() => props.data?.resultSet?.errorMsg || '');
 	width: 24px;
 	height: 24px;
 	background: white;
-	border: 1px solid #e2e8f0;
+	border: 1px solid var(--da-border-strong);
 	border-radius: 4px;
 	cursor: pointer;
 	transition: background 0.1s;
 }
 .page-btn:hover:not(:disabled) {
-	background: #f1f5f9;
+	background: var(--da-gray-2);
 }
 .page-btn:disabled {
 	opacity: 0.4;
@@ -148,27 +148,27 @@ const errorMsg = computed(() => props.data?.resultSet?.errorMsg || '');
 	border-collapse: collapse;
 }
 .result-table th {
-	background: #f8fafc;
+	background: var(--da-gray-1);
 	padding: 8px 12px;
-	border-bottom: 1px solid #e2e8f0;
+	border-bottom: 1px solid var(--da-border-strong);
 	font-weight: 600;
-	color: #475569;
+	color: var(--da-text-2);
 	font-size: 12.5px;
 	text-align: left;
 	white-space: nowrap;
 }
 .result-table td {
 	padding: 7px 12px;
-	border-bottom: 1px solid #f1f5f9;
-	color: #374151;
+	border-bottom: 1px solid var(--da-gray-2);
+	color: var(--da-text-2);
 	font-size: 12.5px;
 	word-break: break-word;
 	max-width: 200px;
 }
 .result-table tr:hover td {
-	background: #f8fafc;
+	background: var(--da-gray-1);
 }
 .custom-scrollbar::-webkit-scrollbar { height: 4px; }
 .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-.custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.16); border-radius: 4px; }
 </style>
