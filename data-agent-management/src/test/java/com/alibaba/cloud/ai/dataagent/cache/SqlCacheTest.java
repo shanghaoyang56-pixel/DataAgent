@@ -17,6 +17,8 @@ package com.alibaba.cloud.ai.dataagent.cache;
 
 import com.alibaba.cloud.ai.dataagent.service.vectorstore.AgentVectorStoreService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.ai.document.Document;
 
 import java.time.Clock;
@@ -28,6 +30,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -90,6 +93,37 @@ class SqlCacheTest {
 
 	// ---------- memory store ----------
 
+	@ParameterizedTest
+	@CsvSource(delimiter = '|',
+			value = { "销量前五的商品|销量前三的商品", "二〇二五年的订单数|二〇二四年的订单数", "金额大于100的订单|金额小于100的订单", "价格100以上的商品|价格100以下的商品",
+					"金额 > 100 的订单|金额 < 100 的订单", "有库存的商品|没有库存的商品", "已完成的订单|未完成的订单", "alice的订单总额|bob的订单总额",
+					"近三十天的订单|近七天的订单", "第一季度的销售额|第二季度的销售额" })
+	void entities_distinguishNumeralsComparisonsNegationAndNames(String a, String b) {
+		assertNotEquals(SqlCacheKeys.entities(a), SqlCacheKeys.entities(b), () -> a + " vs " + b);
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', value = { "北京的用户数|上海的用户数", "已完成的订单数|已取消的订单数", "电子产品类的商品数|图书类的商品数", "每个用户的订单数|每个商品的订单数",
+			"2025年的订单数|2025年的订单金额", "有效专利有多少|失效专利有多少" })
+	void sameContent_rejectsQuestionsAboutDifferentThings(String a, String b) {
+		assertFalse(SqlCacheKeys.sameContent(a, b), () -> a + " vs " + b);
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', value = { "统计2025年的发明专利有多少|2025年发明专利一共多少件", "2025年发明专利数量|2025年一共多少件发明专利",
+			"请帮我查一下已完成订单的数量|已完成订单有多少笔", "前五名的申请人|前5名的申请人", "列出alice的订单|显示一下alice的订单" })
+	void paraphrases_stillShareEntitiesAndContent(String a, String b) {
+		assertEquals(SqlCacheKeys.entities(a), SqlCacheKeys.entities(b), () -> a + " vs " + b);
+		assertTrue(SqlCacheKeys.sameContent(a, b), () -> a + " vs " + b);
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', value = { "前五|前5", "二〇二五年|2025年", "三十天|30天", "一百零五个|105个", "两年|2年", "第十二名|第12名",
+			"三月|3月", "一共|一共", "统一|统一", "十分重要|十分重要", "5万元|5万元", "一万二千个|12000个" })
+	void arabicNumerals(String chinese, String expected) {
+		assertEquals(expected, SqlCacheKeys.arabicNumerals(chinese));
+	}
+
 	@Test
 	void memoryStore_expiresAndEvictsLeastRecentlyUsed() {
 		MutableClock clock = new MutableClock();
@@ -149,6 +183,40 @@ class SqlCacheTest {
 		assertTrue(otherYear.isEmpty(), "different year must not reuse the SQL");
 		assertEquals(1, cache.stats().semanticHits());
 		assertEquals(1, cache.stats().semanticRejected());
+	}
+
+	@Test
+	void semantic_rejectsDifferentContent_andFallsThroughToNextCandidate() {
+		AgentVectorStoreService vs = mock(AgentVectorStoreService.class);
+		Document beijing = cachedDoc("北京的用户数", "SELECT COUNT(*) FROM users WHERE city='北京'", 0.98);
+		Document shanghai = cachedDoc("上海有多少用户", "SELECT COUNT(*) FROM users WHERE city='上海'", 0.96);
+		when(vs.similaritySearch(anyString(), any(), eq(SqlCacheService.SEMANTIC_CANDIDATES), anyDouble()))
+			.thenReturn(List.of(beijing, shanghai));
+		SqlCacheService cache = new SqlCacheService(enabled(true), new MemorySqlCacheStore(8), vs);
+
+		Optional<SqlCacheService.Hit> hit = cache.lookup("1", "s", "上海的用户数", "统计用户数");
+		assertEquals("SELECT COUNT(*) FROM users WHERE city='上海'", hit.orElseThrow().sql());
+		assertEquals(0, cache.stats().semanticRejected());
+
+		assertTrue(cache.lookup("1", "s", "广州的用户数", "统计用户数").isEmpty());
+		assertEquals(1, cache.stats().semanticRejected());
+	}
+
+	@Test
+	void semantic_storesTheUserQuestionForTheContentCheck() {
+		AgentVectorStoreService vs = mock(AgentVectorStoreService.class);
+		SqlCacheService cache = new SqlCacheService(enabled(true), new MemorySqlCacheStore(8), vs);
+		cache.store("7", "fp", "上海的用户数", "统计上海用户数", "SELECT 1");
+		verify(vs).addDocuments(eq("7"), org.mockito.ArgumentMatchers
+			.argThat(docs -> "上海的用户数".equals(docs.get(0).getMetadata().get(SqlCacheService.META_QUERY))));
+	}
+
+	private static Document cachedDoc(String query, String sql, double score) {
+		return Document.builder()
+			.text(SqlCacheKeys.semanticText(query, "统计用户数"))
+			.metadata(Map.of(SqlCacheService.META_SQL, sql, SqlCacheService.META_QUERY, query))
+			.score(score)
+			.build();
 	}
 
 	@Test
