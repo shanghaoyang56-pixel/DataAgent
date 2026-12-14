@@ -104,6 +104,71 @@ class SqlGuardTest {
 		assertFalse(guard.check("COPY patent TO '/tmp/x'", DbType.postgresql, "public", tables).allowed());
 	}
 
+	@ParameterizedTest
+	@CsvSource(delimiter = '|',
+			value = { "postgresql|SELECT * FROM patent FOR UPDATE", "postgresql|SELECT * FROM patent FOR SHARE",
+					"postgresql|SELECT * FROM patent FOR UPDATE SKIP LOCKED",
+					"postgresql|SELECT * FROM patent p WHERE p.id IN (SELECT id FROM patent FOR SHARE)",
+					"mysql|SELECT * FROM patent LOCK IN SHARE MODE", "mysql|SELECT * FROM patent FOR SHARE",
+					"oracle|SELECT * FROM patent FOR UPDATE", "h2|SELECT * FROM patent FOR UPDATE" })
+	void lockingReads_rejectedInEveryDialect(String dialect, String sql) {
+		SqlGuardResult result = guard.check(sql, DbType.of(dialect), "public", Set.of("patent"));
+		assertEquals("locking_read", result.rule(), () -> dialect + ": " + sql + " -> " + result);
+	}
+
+	@Test
+	void sqlServer_uninspectableSyntaxIsRejectedNotThrown() {
+		// Druid's SQL Server node for "db..name" throws ClassCastException in a generic
+		// visitor; in table position it is rejected before that, elsewhere by the catch
+		assertEquals("unsupported_table_ref",
+				guard.check("SELECT name FROM master..sysdatabases", DbType.sqlserver, "dbo", Set.of()).rule());
+		assertEquals("unsupported_syntax",
+				guard
+					.check("SELECT * FROM patent WHERE id = master..fn_x(1)", DbType.sqlserver, "dbo", Set.of("patent"))
+					.rule());
+	}
+
+	@Test
+	void sqlServer_linkedServerQueries_rejected() {
+		assertEquals("blocked_function",
+				guard.check("SELECT * FROM OPENQUERY(lnk, 'select * from secret')", DbType.sqlserver, "dbo", Set.of())
+					.rule());
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|',
+			value = { "SELECT name FROM master.dbo.sysdatabases|system_schema",
+					"SELECT * FROM msdb.dbo.backupset|system_schema", "SELECT * FROM otherdb.dbo.patent|cross_schema",
+					"SELECT * FROM patent_db.dbo.patent|cross_schema" })
+	void threePartNames_rejectedEvenWithoutAllowList(String sql, String expectedRule) {
+		SqlGuardResult result = guard.check(sql, DbType.sqlserver, "dbo", Set.of());
+		assertFalse(result.allowed(), () -> sql + " should be rejected");
+		assertEquals(expectedRule, result.rule(), () -> sql + " -> " + result.reason());
+	}
+
+	@Test
+	void oracleDbLink_rejectedEvenForAllowedTable() {
+		Set<String> tables = Set.of("patent");
+		assertEquals("unsupported_table_ref",
+				guard.check("SELECT * FROM secret@remote_db", DbType.oracle, "APP", tables).rule());
+		assertEquals("unsupported_table_ref",
+				guard.check("SELECT * FROM patent@remote_db", DbType.oracle, "APP", tables).rule());
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|',
+			value = { "sqlserver|dbo|SELECT TOP 5 * FROM patent", "sqlserver|dbo|SELECT id FROM dbo.patent",
+					"sqlserver|dbo|SELECT id FROM patent WITH (NOLOCK)",
+					"sqlserver|dbo|SELECT id FROM patent ORDER BY id OFFSET 0 ROWS FETCH NEXT 5 ROWS ONLY",
+					"oracle|APP|SELECT * FROM patent WHERE ROWNUM <= 5", "oracle|APP|SELECT * FROM APP.patent",
+					"postgresql|public|SELECT * FROM generate_series(1, 3)",
+					"postgresql|public|SELECT * FROM public.patent LIMIT 5",
+					"mysql|patent_db|SELECT * FROM `patent_db`.`patent`" })
+	void benignDialectQueries_stillAllowed(String dialect, String schema, String sql) {
+		SqlGuardResult result = guard.check(sql, DbType.of(dialect), schema, Set.of("patent"));
+		assertTrue(result.allowed(), () -> dialect + ": " + sql + " -> " + result);
+	}
+
 	@Test
 	void extraBlockedFunctionsFromConfig() {
 		SqlGuard custom = new SqlGuard(Set.of("SLEEP", "my_udf"), Set.of("information_schema"));

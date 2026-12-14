@@ -55,8 +55,8 @@ flowchart LR
 
 ### C. SQL 安全执行（SqlGuard）
 
-- 用 Druid 把 SQL 解析成 AST，只放行单条 SELECT；禁止 `INTO`、加锁读、危险函数（SLEEP、LOAD_FILE、pg_read_file、xp_cmdshell 等）、系统库、跨库访问，以及不在已选表范围内的表。
-- 解析失败一律拒绝（fail closed）；被拒的 SQL 不执行、不重试，流程直接结束。
+- 用 Druid 把 SQL 解析成 AST，只放行单条 SELECT；禁止 `INTO`、加锁读（`FOR UPDATE` / `FOR SHARE` / MySQL `LOCK IN SHARE MODE`，各方言都覆盖）、危险函数（SLEEP、LOAD_FILE、pg_read_file、xp_cmdshell、OPENQUERY 等）、系统库、跨库访问（包括 `库.模式.表` 三段式表名），以及不在已选表范围内的表。
+- 解析失败、AST 无法遍历、无法识别的表引用形式（如 Oracle `表@dblink`）一律拒绝（fail closed）；被拒的 SQL 不执行、不重试，流程直接结束。
 - 应用层校验和数据库只读账号两层同时使用。
 
 ### D. SQL 缓存
@@ -112,7 +112,7 @@ flowchart LR
 
 ## 已知限制
 
-- Druid 无法解析的方言语法（如 PostgreSQL `COPY`）会被 SqlGuard 拒绝；未选表时，不带 schema 前缀的 PostgreSQL 系统视图只能靠只读账号拦截。
+- Druid 无法解析或遍历的方言语法（如 PostgreSQL `COPY`、SQL Server `库..对象`）会被 SqlGuard 拒绝；三段式表名即使指向本库也会被拒绝；未选表时，不带 schema 前缀的 PostgreSQL 系统视图只能靠只读账号拦截。
 - Rerank 接口地址按地域和业务空间区分，默认地址不一定适用于你的账号。
 - 缓存只省掉 SQL 生成这一次调用，意图识别、规划、语义校验仍然照常调用模型。
 - 按节点统计 token 消耗没有单独实现，可以在 Langfuse 的节点级 trace 中查看。
