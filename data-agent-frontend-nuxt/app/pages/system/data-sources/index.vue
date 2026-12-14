@@ -29,7 +29,7 @@
 					prepend-icon="mdi-refresh"
 					:loading="loading"
 					class="text-none bg-white"
-					style="border-color: #e2e8f0"
+					style="border-color: var(--da-border-strong)"
 					@click="fetchDatasources"
 				>
 					刷新

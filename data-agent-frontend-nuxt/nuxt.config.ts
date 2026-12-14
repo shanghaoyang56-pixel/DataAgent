@@ -38,8 +38,43 @@ export default defineNuxtConfig({
 	},
 	vuetify: {
 		vuetifyOptions: {
+			// 主题取值与 app/assets/css/main.css 中的 --da-* 设计参数保持一致
+			theme: {
+				defaultTheme: 'light',
+				themes: {
+					light: {
+						dark: false,
+						colors: {
+							background: '#ffffff',
+							surface: '#ffffff',
+							'surface-variant': '#f7f7f7',
+							'on-surface-variant': '#5c5c5c',
+							primary: '#2563eb',
+							secondary: '#00c29a',
+							info: '#2563eb',
+							success: '#10b981',
+							warning: '#f6a828',
+							error: '#ef4444',
+						},
+						variables: {
+							'border-color': '#000000',
+							'border-opacity': 0.08,
+							'high-emphasis-opacity': 0.9,
+							'medium-emphasis-opacity': 0.56,
+							'disabled-opacity': 0.3,
+							'shadow-key-umbra-opacity': 0.08,
+							'shadow-key-penumbra-opacity': 0.06,
+							'shadow-key-ambient-opacity': 0.05,
+						},
+					},
+				},
+			},
 			defaults: {
-				VBtn: { variant: 'outlined' },
+				VBtn: { variant: 'outlined', rounded: 'lg' },
+				VCard: { elevation: 0, rounded: 'lg', border: 'thin' },
+				VTextField: { variant: 'outlined', rounded: 'lg' },
+				VTextarea: { variant: 'outlined', rounded: 'lg' },
+				VSelect: { variant: 'outlined', rounded: 'lg' },
 			},
 		},
 	},

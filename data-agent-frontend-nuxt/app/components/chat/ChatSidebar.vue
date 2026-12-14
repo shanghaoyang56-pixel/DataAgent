@@ -117,7 +117,7 @@
 				<v-btn
 					block
 					variant="outlined"
-					color="primary"
+					color="grey-darken-1"
 					prepend-icon="mdi-plus-circle-outline"
 					class="new-session-btn"
 					@click="handleCreateNewSession"
@@ -131,8 +131,8 @@
 		<v-btn
 			v-show="store.chatSidebarCollapsed"
 			icon
-			variant="tonal"
-			color="primary"
+			variant="outlined"
+			color="grey-darken-1"
 			size="small"
 			class="expand-fab"
 			title="展开历史会话"
@@ -288,8 +288,8 @@ async function confirmDelete() {
 /* ── Expanded panel ──────────────────────────────────────────────────────────── */
 .chat-sidebar {
 	width: 260px;
-	background: #f8fafc;
-	border-right: 1px solid #e8edf2;
+	background: var(--da-gray-1);
+	border-right: 1px solid var(--da-border-strong);
 	display: flex;
 	flex-direction: column;
 	height: 100%;
@@ -308,7 +308,7 @@ async function confirmDelete() {
 	align-items: center;
 	justify-content: space-between;
 	padding: 10px 8px 10px 16px;
-	border-bottom: 1px solid #e8edf2;
+	border-bottom: 1px solid var(--da-border-strong);
 	min-height: 48px;
 	flex-shrink: 0;
 }
@@ -316,16 +316,16 @@ async function confirmDelete() {
 .sidebar-title {
 	font-size: 13px;
 	font-weight: 600;
-	color: #475569;
+	color: var(--da-text-2);
 	letter-spacing: 0.3px;
 	white-space: nowrap;
 }
 
 .toggle-btn {
-	color: #94a3b8 !important;
+	color: var(--da-text-4) !important;
 }
 .toggle-btn:hover {
-	color: #3b82f6 !important;
+	color: var(--da-accent) !important;
 }
 
 /* ── Session list ────────────────────────────────────────────────────────────── */
@@ -336,11 +336,9 @@ async function confirmDelete() {
 }
 
 .session-group-label {
-	font-size: 11px;
-	font-weight: 600;
-	color: #94a3b8;
-	letter-spacing: 0.5px;
-	text-transform: uppercase;
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--da-text-3);
 	padding: 8px 8px 6px;
 }
 
@@ -356,10 +354,12 @@ async function confirmDelete() {
 	min-height: 44px;
 }
 .session-item:hover {
-	background: #e8f0fe;
+	background: var(--da-hover);
 }
+
 .session-item.active {
-	background: #e8f0fe;
+	background: #ffffff;
+	box-shadow: var(--da-shadow-sm);
 }
 
 .session-item-info {
@@ -372,7 +372,7 @@ async function confirmDelete() {
 
 .session-item-title {
 	font-size: 13px;
-	color: #1e293b;
+	color: var(--da-text-1);
 	line-height: 1.35;
 	white-space: nowrap;
 	overflow: hidden;
@@ -381,13 +381,12 @@ async function confirmDelete() {
 
 .session-item-time {
 	font-size: 11px;
-	color: #94a3b8;
-	font-style: italic;
+	color: var(--da-text-3);
 	line-height: 1.2;
 }
 
 .session-item.active .session-item-title {
-	color: #1d4ed8;
+	color: var(--da-text-1);
 	font-weight: 500;
 }
 
@@ -405,7 +404,7 @@ async function confirmDelete() {
 }
 
 .action-btn--edit:hover {
-	color: #3b82f6 !important;
+	color: var(--da-accent) !important;
 }
 .action-btn--star:hover {
 	color: #f59e0b !important;
@@ -418,7 +417,7 @@ async function confirmDelete() {
 .session-rename-input {
 	flex: 1;
 	font-size: 13px;
-	border: 1px solid #3b82f6;
+	border: 1px solid var(--da-accent);
 	border-radius: 4px;
 	padding: 2px 6px;
 	outline: none;
@@ -430,14 +429,14 @@ async function confirmDelete() {
 .empty-sessions {
 	text-align: center;
 	font-size: 12px;
-	color: #94a3b8;
+	color: var(--da-text-3);
 	padding: 20px 0;
 }
 
 /* ── Bottom new session ──────────────────────────────────────────────────────── */
 .sidebar-bottom {
 	padding: 12px 16px 16px;
-	border-top: 1px solid #e8edf2;
+	border-top: 1px solid var(--da-border-strong);
 	flex-shrink: 0;
 }
 
@@ -445,8 +444,10 @@ async function confirmDelete() {
 	text-transform: none !important;
 	letter-spacing: 0 !important;
 	font-size: 14px !important;
-	border-style: dashed !important;
+	border-color: var(--da-border-strong) !important;
 	border-radius: 10px !important;
+	color: var(--da-text-2) !important;
+	font-weight: 500 !important;
 }
 
 /* ── Collapsed expand FAB ────────────────────────────────────────────────────── */
@@ -455,7 +456,7 @@ async function confirmDelete() {
 	top: 10px;
 	left: 8px;
 	z-index: 10;
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12) !important;
+	box-shadow: var(--da-shadow-md) !important;
 }
 
 /* ── Scrollbar ───────────────────────────────────────────────────────────────── */
@@ -466,11 +467,11 @@ async function confirmDelete() {
 	background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-	background: #cbd5e1;
+	background: rgba(0, 0, 0, 0.16);
 	border-radius: 4px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-	background: #94a3b8;
+	background: var(--da-text-4);
 }
 
 @media (max-width: 768px) {

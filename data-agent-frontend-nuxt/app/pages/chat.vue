@@ -84,7 +84,7 @@ onUnmounted(() => {
 	display: flex;
 	height: calc(100vh - 64px);
 	overflow: hidden;
-	background: #f1f5f9;
+	background: #ffffff;
 }
 
 .chat-body {

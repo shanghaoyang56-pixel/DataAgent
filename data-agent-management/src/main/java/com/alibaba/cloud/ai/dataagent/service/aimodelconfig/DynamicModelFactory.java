@@ -117,7 +117,7 @@ public class DynamicModelFactory {
 
 	private RestClient.Builder getProxiedRestClientBuilder(ModelConfigDTO config) {
 		if (config.getProxyEnabled() == null || !config.getProxyEnabled()) {
-			return RestClient.builder();
+			return restClientBuilder(HttpClients.custom().disableContentCompression().build());
 		}
 
 		// 打印同步代理日志
@@ -135,8 +135,17 @@ public class DynamicModelFactory {
 		CloseableHttpClient httpClient = HttpClients.custom()
 			.setProxy(new HttpHost(config.getProxyHost(), config.getProxyPort()))
 			.setDefaultCredentialsProvider(credsProvider)
+			.disableContentCompression()
 			.build();
 
+		return restClientBuilder(httpClient);
+	}
+
+	/**
+	 * 同步请求统一使用关闭自动压缩的 Apache HttpClient：5.4.x 解压部分厂商（如 DeepSeek）的 gzip + chunked
+	 * 响应时只能读到第一个字节，响应体被截断。
+	 */
+	private RestClient.Builder restClientBuilder(CloseableHttpClient httpClient) {
 		return RestClient.builder().requestFactory(new HttpComponentsClientHttpRequestFactory(httpClient));
 	}
 

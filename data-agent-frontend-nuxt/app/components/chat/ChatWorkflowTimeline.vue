@@ -19,7 +19,7 @@
 		<!-- Title + global toggle -->
 		<div class="timeline-title-bar">
 			<v-card-title class="timeline-title pa-0">
-				<v-icon size="18" color="blue" class="mr-1"
+				<v-icon size="18" color="secondary" class="mr-1"
 					>mdi-rocket-launch-outline</v-icon
 				>
 				任务开始
@@ -59,7 +59,7 @@
 							>完成</span
 						>
 					</div>
-					<v-icon size="16" color="#94a3b8">
+					<v-icon size="16" color="grey-darken-1">
 						{{ step.expanded ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
 					</v-icon>
 				</div>
@@ -73,7 +73,7 @@
 					>
 						<!-- Report node: show brief status, not full content -->
 						<div v-if="step.isReport" class="text-body report-brief">
-							<v-icon size="14" color="#16a34a" class="mr-1"
+							<v-icon size="14" color="#10b981" class="mr-1"
 								>mdi-file-chart-outline</v-icon
 							>
 							<span v-if="step.status === 'active'"
@@ -437,9 +437,9 @@ watch(
 }
 
 .timeline-title {
-	font-size: 15px !important;
-	font-weight: 700;
-	color: #2563eb;
+	font-size: 14px !important;
+	font-weight: 600;
+	color: var(--da-text-1);
 	display: flex;
 	align-items: center;
 	line-height: 1;
@@ -470,7 +470,7 @@ watch(
 .step-label {
 	font-size: 13px;
 	font-weight: 600;
-	color: #1e293b;
+	color: var(--da-text-1);
 }
 
 /* ── Badge ───────────────────────────────────────────────────────────────────── */
@@ -484,19 +484,19 @@ watch(
 }
 
 .step-badge.active {
-	background: #dbeafe;
-	color: #1d4ed8;
+	background: var(--da-accent-soft);
+	color: var(--da-accent-hover);
 }
 
 .step-badge.done {
-	background: #dcfce7;
-	color: #15803d;
+	background: rgba(16, 185, 129, 0.12);
+	color: #0b8a5f;
 }
 
 .badge-dot {
 	width: 5px;
 	height: 5px;
-	background: #2563eb;
+	background: var(--da-accent);
 	border-radius: 50%;
 	animation: dotBlink 1s infinite;
 }
@@ -516,7 +516,7 @@ watch(
 	margin-top: 6px;
 	font-size: 13px;
 	line-height: 1.65;
-	color: #1e293b;
+	color: var(--da-text-1);
 	min-width: 0;
 	overflow: hidden;
 }
@@ -527,26 +527,26 @@ watch(
 }
 
 .is-muted .text-body {
-	color: #94a3b8;
+	color: var(--da-text-4);
 	font-style: italic;
 }
 
 .report-body {
-	color: #1e293b !important;
+	color: var(--da-text-1) !important;
 	font-style: normal !important;
 }
 
 .report-brief {
 	display: flex;
 	align-items: center;
-	color: #64748b !important;
+	color: var(--da-text-3) !important;
 	font-style: normal !important;
 	font-size: 12.5px;
 }
 
 :deep(.tl-code) {
-	background: #f8fafc;
-	border: 1px solid #e2e8f0;
+	background: var(--da-gray-1);
+	border: 1px solid var(--da-border-strong);
 	border-radius: 8px;
 	padding: 10px 12px;
 	font-size: 12.5px;
@@ -579,12 +579,12 @@ watch(
 	margin-bottom: 6px;
 }
 .md-body :deep(code:not(pre code)) {
-	background: #f6f8fa;
-	border: 1px solid #e1e4e8;
+	background: var(--da-gray-2);
+	border: 1px solid var(--da-border-strong);
 	padding: 1px 5px;
 	border-radius: 3px;
 	font-size: 12px;
-	color: #e83e8c;
+	color: var(--da-accent);
 }
 .md-body :deep(table) {
 	width: 100%;
@@ -601,42 +601,42 @@ watch(
 }
 .md-body :deep(tr) {
 	display: table-row;
-	border-top: 1px solid #c6cbd1;
+	border-top: 1px solid var(--da-border-strong);
 }
 .md-body :deep(th) {
 	display: table-cell;
-	background: #f1f5f9;
+	background: var(--da-gray-2);
 	padding: 6px 10px;
-	border: 1px solid #e2e8f0;
+	border: 1px solid var(--da-border-strong);
 	font-weight: 600;
 	font-size: 12px;
 }
 .md-body :deep(td) {
 	display: table-cell;
 	padding: 6px 10px;
-	border: 1px solid #e2e8f0;
+	border: 1px solid var(--da-border-strong);
 	font-size: 12px;
 }
 
 /* ── Code block with header ─────────────────────────────────────────────────── */
 .md-body :deep(.code-block-wrapper) {
 	margin: 8px 0;
-	border: 1px solid #e1e4e8;
+	border: 1px solid var(--da-border-strong);
 	border-radius: 6px;
 	overflow: auto;
-	background: #f6f8fa;
+	background: var(--da-gray-2);
 }
 .md-body :deep(.code-block-header) {
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
-	background: #f6f8fa;
+	background: var(--da-gray-2);
 	padding: 4px 10px;
-	border-bottom: 1px solid #e1e4e8;
+	border-bottom: 1px solid var(--da-border-strong);
 	font-size: 11px;
 }
 .md-body :deep(.code-language) {
-	color: #6a737d;
+	color: var(--da-text-3);
 	font-weight: 600;
 	font-family: 'Monaco', 'Menlo', monospace;
 	font-size: 10px;
@@ -644,21 +644,21 @@ watch(
 }
 .md-body :deep(.code-copy-button) {
 	background: transparent;
-	border: 1px solid #d1d5da;
+	border: 1px solid var(--da-border-strong);
 	padding: 2px 8px;
 	border-radius: 4px;
 	font-size: 10px;
 	cursor: pointer;
 	transition: all 0.2s;
-	color: #24292e;
+	color: var(--da-text-2);
 }
 .md-body :deep(.code-copy-button:hover) {
 	background: #f3f4f6;
-	border-color: #c6cbd1;
+	border-color: var(--da-border-strong);
 }
 .md-body :deep(.code-copy-button.copied) {
-	background: #28a745;
-	border-color: #28a745;
+	background: #10b981;
+	border-color: #10b981;
 	color: white;
 }
 .md-body :deep(pre.hljs) {
@@ -666,7 +666,7 @@ watch(
 	padding: 8px 10px;
 	overflow-x: auto;
 	overflow-y: hidden;
-	background: #f6f8fa;
+	background: var(--da-gray-2);
 	font-size: 11px;
 	line-height: 1.35;
 	white-space: pre;

@@ -73,18 +73,18 @@ const store = useChatStore();
 .welcome-title {
 	font-size: 26px;
 	font-weight: 700;
-	color: #0f172a;
+	color: var(--da-text-1);
 	margin-bottom: 12px;
 	letter-spacing: -0.3px;
 }
 
 .agent-name {
-	color: #1e293b;
+	color: var(--da-text-1);
 }
 
 .welcome-desc {
 	font-size: 14.5px;
-	color: #64748b;
+	color: var(--da-text-3);
 	max-width: 480px;
 	line-height: 1.7;
 }
