@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -62,6 +62,7 @@ import com.alibaba.cloud.ai.dataagent.util.JsonUtil;
 import com.alibaba.cloud.ai.dataagent.cache.MemorySqlCacheStore;
 import com.alibaba.cloud.ai.dataagent.cache.SqlCacheProperties;
 import com.alibaba.cloud.ai.dataagent.cache.SqlCacheService;
+import com.alibaba.cloud.ai.dataagent.security.sql.SqlGuardProperties;
 import com.alibaba.cloud.ai.dataagent.security.sql.SqlGuardResult;
 import com.alibaba.cloud.ai.dataagent.security.sql.SqlGuardService;
 import com.alibaba.cloud.ai.dataagent.workflow.node.SqlExecuteNode;
@@ -115,16 +116,23 @@ class SqlExecuteNodeTest {
 	@Mock
 	private Accessor accessor;
 
-	@Mock
-	private SqlGuardService sqlGuardService;
-
 	private SqlExecuteNode sqlExecuteNode;
 
 	@BeforeEach
 	void setUp() {
-		lenient().when(sqlGuardService.check(any(), any(), any())).thenReturn(SqlGuardResult.allow());
-		sqlExecuteNode = new SqlExecuteNode(databaseUtil, nl2SqlService, llmService, properties, sqlGuardService,
+		sqlExecuteNode = nodeWithGuard(disabledGuard());
+	}
+
+	private SqlExecuteNode nodeWithGuard(SqlGuardService guard) {
+		return new SqlExecuteNode(databaseUtil, nl2SqlService, llmService, properties, guard,
 				new SqlCacheService(new SqlCacheProperties(), new MemorySqlCacheStore(16), null));
+	}
+
+	/** A real guard that is switched off: allows every statement without stubbing. */
+	private static SqlGuardService disabledGuard() {
+		SqlGuardProperties guardProperties = new SqlGuardProperties();
+		guardProperties.setEnabled(false);
+		return new SqlGuardService(guardProperties, null, null);
 	}
 
 	@Test
@@ -132,10 +140,11 @@ class SqlExecuteNodeTest {
 		OverAllState state = createTestState();
 		setupBasicState(state);
 		setupBasicMocks();
-		when(sqlGuardService.check(eq("SELECT * FROM users"), eq(1L), any()))
+		SqlGuardService rejectingGuard = mock(SqlGuardService.class);
+		when(rejectingGuard.check(eq("SELECT * FROM users"), eq(1L), any()))
 			.thenReturn(SqlGuardResult.reject("table_not_allowed", "表 users 不在该智能体的可用表范围内"));
 
-		NodeExecution execution = execute(sqlExecuteNode.apply(state), SQL_EXECUTE_NODE_OUTPUT);
+		NodeExecution execution = execute(nodeWithGuard(rejectingGuard).apply(state), SQL_EXECUTE_NODE_OUTPUT);
 
 		verify(accessor, never()).executeSqlAndReturnObject(any(), any());
 		SqlRetryDto retry = (SqlRetryDto) execution.finalResult().get(SQL_REGENERATE_REASON);

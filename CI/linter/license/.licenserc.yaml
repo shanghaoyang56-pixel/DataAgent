@@ -58,6 +58,7 @@ header:
     - 'licenses'
     - '**/*.md'
     - '**/*.json'
+    - '**/*.jsonl'
     - '**/*.ftl'
     - '**/target/**'
     - '**/*.iml'
