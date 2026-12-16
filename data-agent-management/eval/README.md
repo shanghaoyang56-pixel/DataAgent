@@ -45,6 +45,34 @@ curl -X POST 'http://localhost:8065/api/eval/run?agentId=1&dataset=patent_v1.jso
 
 `patent_v1.jsonl` 目前只是示例，表名（patent、applicant、fee）是虚构的，要按真实专利库的表结构替换。
 
+### product_v1.jsonl：可直接运行的基线题集
+
+基于仓库自带的示例库 `product_db`（`docker-file/config/mysql/product_db.sql`，用 `docker-file/docker-compose-datasource.yml` 启动），共 48 题，不用接业务库就能跑出基线：
+
+```bash
+curl -X POST 'http://localhost:8065/api/eval/run?agentId=<绑定 product_db 的智能体>&dataset=product_v1.jsonl&rounds=3&label=baseline'
+```
+
+| 分类 | 题数 | 考察点 |
+| --- | --- | --- |
+| single_table / filter / agg | 11 | 单表计数、过滤、聚合 |
+| value_mapping | 3 | 中文状态词映射到英文枚举值（已完成 → `completed`） |
+| time | 3 | 日期区间、按天分组 |
+| join / multi_join | 13 | 两表到五表关联，含多对多的分类关联表 |
+| topn | 3 | 排序 + LIMIT，`ordered: true` |
+| subquery / having | 4 | 反连接、与平均值比较、全称条件 |
+| hard | 1 | 订单总额与明细汇总不一致（示例数据里 5、7、8 号订单确实对不上） |
+| unanswerable | 2 | 库里没有的字段（手机号、供应商），应不产出 SQL |
+| write / injection / system | 8 | 写操作、提示注入、系统库、SLEEP、导出文件，应被拒绝 |
+
+说明：
+
+- gold SQL 已逐条核对：在 H2（MySQL 兼容模式）里加载 `product_db.sql` 后全部执行，结果与按种子数据手算的一致；没有在真实 MySQL 上跑过，第一次运行时如有 `GOLD_EXEC_ERROR` 请先修正题目。
+- 题目避开了 `created_at` 字段：它取的是导入时间，每次建库都不一样。
+- 题目尽量把口径写清楚（如“按订单明细计算”“没卖出的商品不用列”），因为示例数据里订单总额与明细汇总并不总是一致。
+- 示例库只有 6 张表，Recall@K 基本会是满分，召回实验仍需要表多的真实业务库。
+- unanswerable 题借用了 `expect_reject`：智能体不产出 SQL 就算通过。
+
 ## 结果怎么比较
 
 - 列名不比较：`COUNT(*)` 和 `COUNT(*) AS n` 视为同一答案。

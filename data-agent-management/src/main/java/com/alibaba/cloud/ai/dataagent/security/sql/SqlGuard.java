@@ -26,6 +26,8 @@ import com.alibaba.druid.sql.ast.statement.SQLExprTableSource;
 import com.alibaba.druid.sql.ast.statement.SQLSelectQueryBlock;
 import com.alibaba.druid.sql.ast.statement.SQLSelectStatement;
 import com.alibaba.druid.sql.ast.statement.SQLWithSubqueryClause;
+import com.alibaba.druid.sql.dialect.mysql.ast.statement.MySqlSelectQueryBlock;
+import com.alibaba.druid.sql.dialect.postgresql.ast.stmt.PGSelectQueryBlock;
 import com.alibaba.druid.sql.visitor.SQLASTVisitorAdapter;
 
 import java.util.ArrayList;
@@ -41,14 +43,18 @@ import java.util.stream.Collectors;
  * <ol>
  * <li>exactly one statement (no {@code ; DROP TABLE ...} piggy-backing);</li>
  * <li>the statement is a SELECT (no DML, DDL, SHOW, CALL, SET ...);</li>
- * <li>no {@code SELECT ... INTO} (file or table writes) and no {@code FOR UPDATE} (row
- * locks on a business database);</li>
+ * <li>no {@code SELECT ... INTO} (file or table writes) and no locking read
+ * ({@code FOR UPDATE}, {@code FOR SHARE}, {@code LOCK IN SHARE MODE}) on a business
+ * database;</li>
  * <li>no blocked functions (time-based probing such as {@code SLEEP}, file and network
  * access such as {@code LOAD_FILE}, {@code xp_cmdshell});</li>
  * <li>no table in a system schema, no table qualified with a schema other than the
- * datasource's own, and, when an allow-list is given, only tables on it.</li>
+ * datasource's own, no three-part {@code catalog.schema.table} name, and, when an
+ * allow-list is given, only tables on it;</li>
+ * <li>every table reference has a recognised form (a name, a qualified name or a function
+ * call); anything else, such as an Oracle {@code table@dblink}, is rejected.</li>
  * </ol>
- * Anything that cannot be parsed is rejected: a safety check fails closed.
+ * Anything that cannot be parsed or walked is rejected: a safety check fails closed.
  *
  * <p>
  * This complements, and does not replace, a read-only database account: the AST check
@@ -65,8 +71,8 @@ public class SqlGuard {
 			"load_file", "pg_read_file", "pg_read_binary_file", "pg_ls_dir", "pg_stat_file", "lo_import", "lo_export",
 			"utl_file.fopen",
 			// network and command execution
-			"dblink", "dblink_exec", "utl_http.request", "xp_cmdshell", "openrowset", "opendatasource", "sys_exec",
-			"sys_eval");
+			"dblink", "dblink_exec", "utl_http.request", "xp_cmdshell", "openrowset", "opendatasource", "openquery",
+			"sys_exec", "sys_eval");
 
 	/** Schemas that hold server metadata, credentials or configuration. */
 	public static final Set<String> DEFAULT_BLOCKED_SCHEMAS = Set.of("information_schema", "mysql",
@@ -115,7 +121,16 @@ public class SqlGuard {
 		}
 
 		PolicyVisitor visitor = new PolicyVisitor();
-		statement.accept(visitor);
+		try {
+			statement.accept(visitor);
+		}
+		catch (RuntimeException e) {
+			// Some dialect-specific nodes only accept their own dialect's visitor (e.g.
+			// SQL Server "db..table" throws ClassCastException). A statement the guard
+			// cannot fully inspect is not executed.
+			return SqlGuardResult.reject("unsupported_syntax",
+					"SQL 包含安全校验无法检查的语法，按安全策略拒绝执行：" + firstLine(e.getMessage()));
+		}
 		if (visitor.violation != null) {
 			return visitor.violation;
 		}
@@ -126,10 +141,18 @@ public class SqlGuard {
 			Set<String> allowedTables) {
 		String schema = currentSchema == null ? null : normalize(currentSchema);
 		for (TableRef table : tables) {
-			if (table.schema() != null) {
-				if (blockedSchemas.contains(table.schema())) {
-					return SqlGuardResult.reject("system_schema", "禁止访问系统库 " + table.schema());
+			for (String part : table.qualifiers()) {
+				if (blockedSchemas.contains(part)) {
+					return SqlGuardResult.reject("system_schema", "禁止访问系统库 " + part);
 				}
+			}
+			if (table.qualifiers().size() > 1) {
+				// catalog.schema.table addresses another database on the same server; the
+				// datasource is bound to one database, so such names are never needed.
+				return SqlGuardResult.reject("cross_schema",
+						"禁止跨库访问：不允许使用 库.模式.表 形式的三段式表名 " + String.join(".", table.qualifiers()) + "." + table.name());
+			}
+			if (table.schema() != null) {
 				if (schema != null && !schema.equals(table.schema())) {
 					return SqlGuardResult.reject("cross_schema",
 							"禁止跨库访问：" + table.schema() + "." + table.name() + " 不属于当前数据源 " + schema);
@@ -158,8 +181,8 @@ public class SqlGuard {
 			if (x.getInto() != null) {
 				fail("select_into", "禁止 SELECT ... INTO（写文件或写表）");
 			}
-			if (x.isForUpdate() || x.isForShare() || x.isNoWait() || x.getWaitTime() != null) {
-				fail("locking_read", "禁止加锁读取（FOR UPDATE / FOR SHARE）");
+			if (isLockingRead(x)) {
+				fail("locking_read", "禁止加锁读取（FOR UPDATE / FOR SHARE / LOCK IN SHARE MODE）");
 			}
 			return violation == null;
 		}
@@ -186,10 +209,23 @@ public class SqlGuard {
 		public boolean visit(SQLExprTableSource x) {
 			SQLExpr expr = x.getExpr();
 			if (expr instanceof SQLPropertyExpr property) {
-				tables.add(new TableRef(normalize(property.getOwnerName()), normalize(property.getName())));
+				List<String> qualifiers = nameParts(property.getOwner());
+				if (qualifiers == null) {
+					fail("unsupported_table_ref", "不支持的表引用形式：" + expr);
+				}
+				else {
+					tables.add(new TableRef(qualifiers, normalizePart(property.getName())));
+				}
 			}
 			else if (expr instanceof SQLIdentifierExpr identifier) {
-				tables.add(new TableRef(null, normalize(identifier.getName())));
+				tables.add(new TableRef(List.of(), normalize(identifier.getName())));
+			}
+			else if (!(expr instanceof SQLMethodInvokeExpr)) {
+				// Table functions are covered by the function rule. Anything else (Oracle
+				// table@dblink, dialect-specific object references) would otherwise
+				// escape
+				// the schema and allow-list rules entirely.
+				fail("unsupported_table_ref", "不支持的表引用形式：" + expr);
 			}
 			return violation == null;
 		}
@@ -202,8 +238,57 @@ public class SqlGuard {
 
 	}
 
-	private record TableRef(String schema, String name) {
+	/**
+	 * @param qualifiers normalized name parts before the table name, outermost first:
+	 * empty for {@code t}, {@code [s]} for {@code s.t}, {@code [db, s]} for
+	 * {@code db.s.t}
+	 */
+	private record TableRef(List<String> qualifiers, String name) {
 
+		String schema() {
+			return qualifiers.isEmpty() ? null : qualifiers.get(qualifiers.size() - 1);
+		}
+
+	}
+
+	private static boolean isLockingRead(SQLSelectQueryBlock x) {
+		if (x.isForUpdate() || x.isForShare() || x.isNoWait() || x.getWaitTime() != null) {
+			return true;
+		}
+		if (x instanceof MySqlSelectQueryBlock mysql && mysql.isLockInShareMode()) {
+			return true;
+		}
+		// PostgreSQL keeps FOR UPDATE / FOR SHARE / FOR [NO] KEY ... in its own clause
+		return x instanceof PGSelectQueryBlock pg && pg.getForClause() != null;
+	}
+
+	/**
+	 * Splits a table owner such as {@code db.schema} into normalized parts, outermost
+	 * first; null when the owner is not built from plain identifiers. An empty part (SQL
+	 * Server {@code db..table}) is kept as an empty string.
+	 */
+	private static List<String> nameParts(SQLExpr owner) {
+		if (owner instanceof SQLIdentifierExpr identifier) {
+			List<String> parts = new ArrayList<>();
+			parts.add(normalizePart(identifier.getName()));
+			return parts;
+		}
+		if (owner instanceof SQLPropertyExpr property) {
+			List<String> parts = nameParts(property.getOwner());
+			if (parts != null) {
+				parts.add(normalizePart(property.getName()));
+			}
+			return parts;
+		}
+		return null;
+	}
+
+	/** Normalizes one identifier without splitting on dots. */
+	private static String normalizePart(String identifier) {
+		if (identifier == null) {
+			return "";
+		}
+		return SQLUtils.normalize(identifier.strip()).toLowerCase(Locale.ROOT);
 	}
 
 	static String normalize(String identifier) {

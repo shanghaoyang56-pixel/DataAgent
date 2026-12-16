@@ -28,7 +28,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -59,6 +58,17 @@ public class SqlCacheService {
 	static final String META_ENTITIES = "entities";
 
 	static final String META_EXACT_KEY = "exactKey";
+
+	/**
+	 * The user's question as asked; entries written before it existed fall back to the
+	 * text.
+	 */
+	static final String META_QUERY = "query";
+
+	/**
+	 * Candidates examined per semantic lookup; the first that passes both checks wins.
+	 */
+	static final int SEMANTIC_CANDIDATES = 3;
 
 	private final SqlCacheProperties properties;
 
@@ -133,6 +143,7 @@ public class SqlCacheService {
 				metadata.put(META_ENTITIES, SqlCacheKeys
 					.joinEntities(SqlCacheKeys.entities(SqlCacheKeys.semanticText(query, instruction))));
 				metadata.put(META_EXACT_KEY, key);
+				metadata.put(META_QUERY, query == null ? "" : query);
 				vectorStore.addDocuments(agentId,
 						List.of(new Document(SqlCacheKeys.semanticText(query, instruction), metadata)));
 			}
@@ -152,25 +163,57 @@ public class SqlCacheService {
 					b.eq(DocumentMetadataConstant.VECTOR_TYPE, VECTOR_TYPE_SQL_CACHE)),
 					b.eq(META_SCHEMA, schemaFingerprint))
 			.build();
-		List<Document> candidates = vectorStore.similaritySearch(text, filter, 1,
+		List<Document> candidates = vectorStore.similaritySearch(text, filter, SEMANTIC_CANDIDATES,
 				properties.getSemantic().getThreshold());
-		if (candidates.isEmpty()) {
-			return Optional.empty();
+		String currentEntities = SqlCacheKeys.joinEntities(SqlCacheKeys.entities(text));
+		boolean rejectedAny = false;
+		for (Document candidate : candidates) {
+			Object sql = candidate.getMetadata().get(META_SQL);
+			if (sql == null || sql.toString().isBlank()) {
+				continue;
+			}
+			String cachedEntities = cachedEntities(candidate);
+			if (!cachedEntities.equals(currentEntities)) {
+				rejectedAny = true;
+				log.debug("Semantic cache candidate rejected: entities differ ({} vs {})", cachedEntities,
+						currentEntities);
+				continue;
+			}
+			String cachedQuery = cachedQuery(candidate);
+			if (!SqlCacheKeys.sameContent(query, cachedQuery)) {
+				rejectedAny = true;
+				log.debug("Semantic cache candidate rejected: content differs ('{}' vs '{}')", query, cachedQuery);
+				continue;
+			}
+			double score = candidate.getScore() == null ? 0 : candidate.getScore();
+			return Optional.of(new Hit(sql.toString(), Level.SEMANTIC, score));
 		}
-		Document best = candidates.get(0);
-		String cachedEntities = String.valueOf(best.getMetadata().getOrDefault(META_ENTITIES, ""));
-		Set<String> current = SqlCacheKeys.entities(text);
-		if (!cachedEntities.equals(SqlCacheKeys.joinEntities(current))) {
+		if (rejectedAny) {
 			semanticRejected.incrementAndGet();
-			log.debug("Semantic cache candidate rejected: entities differ ({} vs {})", cachedEntities, current);
-			return Optional.empty();
 		}
-		Object sql = best.getMetadata().get(META_SQL);
-		if (sql == null || sql.toString().isBlank()) {
-			return Optional.empty();
+		return Optional.empty();
+	}
+
+	/**
+	 * Entities of a cached entry, recomputed from its text so that entries written under
+	 * older extraction rules are held to the current ones.
+	 */
+	private static String cachedEntities(Document candidate) {
+		if (candidate.getText() != null) {
+			return SqlCacheKeys.joinEntities(SqlCacheKeys.entities(candidate.getText()));
 		}
-		double score = best.getScore() == null ? 0 : best.getScore();
-		return Optional.of(new Hit(sql.toString(), Level.SEMANTIC, score));
+		return String.valueOf(candidate.getMetadata().getOrDefault(META_ENTITIES, ""));
+	}
+
+	/** The cached user question; older entries hold it as the first line of the text. */
+	private static String cachedQuery(Document candidate) {
+		Object query = candidate.getMetadata().get(META_QUERY);
+		if (query != null) {
+			return query.toString();
+		}
+		String text = candidate.getText() == null ? "" : candidate.getText();
+		int newline = text.indexOf('\n');
+		return newline < 0 ? text : text.substring(0, newline);
 	}
 
 	public Stats stats() {
