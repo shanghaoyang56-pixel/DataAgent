@@ -67,7 +67,8 @@ curl -X POST 'http://localhost:8065/api/eval/run?agentId=<绑定 product_db 的�
 
 说明：
 
-- gold SQL 已逐条核对：在 H2（MySQL 兼容模式）里加载 `product_db.sql` 后全部执行，结果与按种子数据手算的一致；没有在真实 MySQL 上跑过，第一次运行时如有 `GOLD_EXEC_ERROR` 请先修正题目。
+- gold SQL 已逐条核对：结果与按种子数据手算的一致；在 MySQL 8.0.46（只读账号）和 H2（MySQL 兼容模式）上用评测同一条执行路径（`SqlExecutor`）跑过，38 题全部执行成功，`ResultSetComparator` 判定两边结果一致。
+- 38 条 gold SQL 全部能通过 SqlGuard（MySQL 方言、6 张表白名单），没有误拦。
 - 题目避开了 `created_at` 字段：它取的是导入时间，每次建库都不一样。
 - 题目尽量把口径写清楚（如“按订单明细计算”“没卖出的商品不用列”），因为示例数据里订单总额与明细汇总并不总是一致。
 - 示例库只有 6 张表，Recall@K 基本会是满分，召回实验仍需要表多的真实业务库。
