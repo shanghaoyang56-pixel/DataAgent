@@ -40,7 +40,8 @@ import java.util.Map;
  * <li>Row order matters only when the case is marked {@code ordered}; otherwise rows are
  * compared as a multiset (duplicates count).</li>
  * <li>The number of columns must match: an answer with extra columns is a different
- * answer.</li>
+ * answer. {@link #containsGoldColumns} is the relaxed check that accepts extra
+ * columns.</li>
  * </ul>
  */
 public final class ResultSetComparator {
@@ -50,6 +51,11 @@ public final class ResultSetComparator {
 	private static final String CELL_SEPARATOR = "\u0001";
 
 	private static final int NUMERIC_SCALE = 4;
+
+	/**
+	 * Above this many predicted columns the relaxed check gives up (too many subsets).
+	 */
+	static final int MAX_RELAXED_COLUMNS = 16;
 
 	private ResultSetComparator() {
 	}
@@ -79,6 +85,60 @@ public final class ResultSetComparator {
 			}
 		}
 		return Comparison.match();
+	}
+
+	/**
+	 * Relaxed EX: whether the prediction is the gold answer plus extra columns. True when
+	 * some {@code goldCols} of the predicted columns, compared with the rules of
+	 * {@link #compare}, give the gold result; e.g. {@code SELECT id, name} for a question
+	 * whose gold SQL selects only {@code name}. Also true whenever {@link #compare}
+	 * matches. Gives up (false) above {@value #MAX_RELAXED_COLUMNS} predicted columns.
+	 */
+	public static boolean containsGoldColumns(ResultSetBO gold, ResultSetBO pred, boolean ordered) {
+		List<List<String>> goldRows = toRows(gold);
+		List<List<String>> predRows = toRows(pred);
+		if (goldRows.size() != predRows.size()) {
+			return false;
+		}
+		if (goldRows.isEmpty()) {
+			return true;
+		}
+		int goldCols = columnCount(gold, goldRows);
+		int predCols = columnCount(pred, predRows);
+		if (predCols < goldCols || predCols > MAX_RELAXED_COLUMNS) {
+			return false;
+		}
+		List<String> goldKeys = rowKeys(goldRows);
+		if (!ordered) {
+			goldKeys.sort(null);
+		}
+		return anySubsetMatches(goldKeys, predRows, ordered, new int[goldCols], 0, 0, predCols);
+	}
+
+	private static boolean anySubsetMatches(List<String> goldKeys, List<List<String>> predRows, boolean ordered,
+			int[] chosen, int depth, int from, int predCols) {
+		if (depth == chosen.length) {
+			List<List<String>> projected = new ArrayList<>(predRows.size());
+			for (List<String> row : predRows) {
+				List<String> cells = new ArrayList<>(chosen.length);
+				for (int c : chosen) {
+					cells.add(row.get(c));
+				}
+				projected.add(cells);
+			}
+			List<String> predKeys = rowKeys(projected);
+			if (!ordered) {
+				predKeys.sort(null);
+			}
+			return goldKeys.equals(predKeys);
+		}
+		for (int c = from; c <= predCols - (chosen.length - depth); c++) {
+			chosen[depth] = c;
+			if (anySubsetMatches(goldKeys, predRows, ordered, chosen, depth + 1, c + 1, predCols)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	static String normalizeCell(String raw) {

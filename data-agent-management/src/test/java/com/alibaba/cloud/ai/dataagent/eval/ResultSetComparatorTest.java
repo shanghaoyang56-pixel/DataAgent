@@ -105,6 +105,54 @@ class ResultSetComparatorTest {
 	}
 
 	@Test
+	void relaxed_extraColumnsAccepted() {
+		ResultSetBO gold = rs(List.of("name"), new String[] { "alice" }, new String[] { "bob" });
+		ResultSetBO pred = rs(List.of("id", "name", "email"), new String[] { "2", "bob", "b@x" },
+				new String[] { "1", "alice", "a@x" });
+		assertFalse(ResultSetComparator.compare(gold, pred, false).matched());
+		assertTrue(ResultSetComparator.containsGoldColumns(gold, pred, false));
+	}
+
+	@Test
+	void relaxed_goldColumnsMustComeFromTheSamePredictedColumns() {
+		// gold (name, amount); pred has both values, but never in one column pair across
+		// all rows
+		ResultSetBO gold = rs(List.of("name", "amt"), new String[] { "alice", "10" }, new String[] { "bob", "20" });
+		ResultSetBO pred = rs(List.of("name", "amt", "other"), new String[] { "alice", "20", "10" },
+				new String[] { "bob", "10", "30" });
+		assertFalse(ResultSetComparator.containsGoldColumns(gold, pred, false));
+		ResultSetBO good = rs(List.of("id", "amt", "name"), new String[] { "1", "10", "alice" },
+				new String[] { "2", "20", "bob" });
+		assertTrue(ResultSetComparator.containsGoldColumns(gold, good, false));
+	}
+
+	@Test
+	void relaxed_wrongValuesOrRowCount_rejected() {
+		ResultSetBO gold = rs(List.of("name"), new String[] { "alice" });
+		assertFalse(ResultSetComparator.containsGoldColumns(gold,
+				rs(List.of("id", "name"), new String[] { "1", "bob" }), false));
+		assertFalse(ResultSetComparator.containsGoldColumns(gold,
+				rs(List.of("id", "name"), new String[] { "1", "alice" }, new String[] { "2", "bob" }), false));
+		// fewer columns than gold is never a relaxed pass
+		assertFalse(ResultSetComparator.containsGoldColumns(rs(List.of("name", "n"), new String[] { "alice", "1" }),
+				rs(List.of("name"), new String[] { "alice" }), false));
+	}
+
+	@Test
+	void relaxed_orderedCaseKeepsRowOrder() {
+		ResultSetBO gold = rs(List.of("name"), new String[] { "alice" }, new String[] { "bob" });
+		ResultSetBO swapped = rs(List.of("id", "name"), new String[] { "2", "bob" }, new String[] { "1", "alice" });
+		assertTrue(ResultSetComparator.containsGoldColumns(gold, swapped, false));
+		assertFalse(ResultSetComparator.containsGoldColumns(gold, swapped, true));
+	}
+
+	@Test
+	void relaxed_strictMatchIsAlsoRelaxedMatch() {
+		ResultSetBO gold = rs(List.of("cnt"), new String[] { "42" });
+		assertTrue(ResultSetComparator.containsGoldColumns(gold, rs(List.of("c"), new String[] { "42.00" }), false));
+	}
+
+	@Test
 	void rowCountDiffers_mismatch() {
 		ResultSetBO gold = rs(List.of("a"), new String[] { "1" });
 		ResultSetBO pred = rs(List.of("a"), new String[] { "1" }, new String[] { "2" });

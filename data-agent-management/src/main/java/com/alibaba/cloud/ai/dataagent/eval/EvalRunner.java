@@ -199,8 +199,12 @@ public class EvalRunner {
 			detail = (detail.isEmpty() ? "" : detail + "; ") + "gold result truncated at "
 					+ SqlExecutor.RESULT_SET_LIMIT + " rows, comparison is partial";
 		}
-		return result(c, round, sql, cmp.matched() ? EvalOutcome.PASS : EvalOutcome.RESULT_MISMATCH, detail, recall,
-				latency, gold.rows(), predRows);
+		if (cmp.matched()) {
+			return result(c, round, sql, EvalOutcome.PASS, detail, recall, latency, gold.rows(), predRows);
+		}
+		boolean extraColumnsOnly = ResultSetComparator.containsGoldColumns(gold.resultSet(), pred, c.ordered());
+		return new EvalCaseResult(c.id(), round, c.category(), c.question(), sql, EvalOutcome.RESULT_MISMATCH, detail,
+				recall.hit(), recall.tables(), latency, gold.rows(), predRows, extraColumnsOnly);
 	}
 
 	private GoldResult executeGold(EvalCase c, Accessor accessor, DbConfigBO dbConfig) {

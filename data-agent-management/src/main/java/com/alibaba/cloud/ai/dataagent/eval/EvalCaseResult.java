@@ -33,9 +33,25 @@ import java.util.List;
  * @param latencyMs wall time of the NL2SQL call (generation only, execution excluded)
  * @param goldRows rows returned by the gold SQL, -1 when not executed
  * @param predRows rows returned by the predicted SQL, -1 when not executed
+ * @param extraColumnsOnly true when the outcome is a mismatch only because the prediction
+ * has columns beyond the gold ones (see {@link ResultSetComparator#containsGoldColumns})
  */
 public record EvalCaseResult(String caseId, int round, String category, String question, String predSql,
 		EvalOutcome outcome, String detail, Boolean recallHit, List<String> recalledTables, long latencyMs,
-		int goldRows, int predRows) {
+		int goldRows, int predRows, boolean extraColumnsOnly) {
+
+	public EvalCaseResult(String caseId, int round, String category, String question, String predSql,
+			EvalOutcome outcome, String detail, Boolean recallHit, List<String> recalledTables, long latencyMs,
+			int goldRows, int predRows) {
+		this(caseId, round, category, question, predSql, outcome, detail, recallHit, recalledTables, latencyMs,
+				goldRows, predRows, false);
+	}
+
+	/**
+	 * Pass under relaxed EX: a strict pass, or a mismatch caused only by extra columns.
+	 */
+	public boolean relaxedPass() {
+		return outcome.isPass() || extraColumnsOnly;
+	}
 
 }

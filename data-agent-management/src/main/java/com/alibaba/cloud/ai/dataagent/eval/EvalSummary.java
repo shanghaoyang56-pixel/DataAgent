@@ -39,6 +39,10 @@ import java.util.function.Predicate;
  * @param exStd population standard deviation of EX across rounds
  * @param exPerRound EX of each round
  * @param exByCategory EX per category, pooled over rounds
+ * @param exRelaxed relaxed EX averaged over rounds: like {@code ex}, but a prediction
+ * that only adds columns to the gold answer counts as a pass
+ * @param exRelaxedStd population standard deviation of relaxed EX across rounds
+ * @param exRelaxedPerRound relaxed EX of each round
  * @param recallAtK share of (case, round) pairs with gold tables whose gold tables were
  * all recalled; null when no case lists gold tables
  * @param avgLatencyMs mean NL2SQL latency
@@ -47,8 +51,8 @@ import java.util.function.Predicate;
  */
 public record EvalSummary(String runId, String agentId, String dataset, String label, String startedAt,
 		String finishedAt, int rounds, int cases, int tableTopK, double ex, double exStd, List<Double> exPerRound,
-		Map<String, Double> exByCategory, Double recallAtK, long avgLatencyMs, long p95LatencyMs,
-		Map<EvalOutcome, Long> outcomeCounts) {
+		Map<String, Double> exByCategory, double exRelaxed, double exRelaxedStd, List<Double> exRelaxedPerRound,
+		Double recallAtK, long avgLatencyMs, long p95LatencyMs, Map<EvalOutcome, Long> outcomeCounts) {
 
 	/**
 	 * Metadata of a run that is not derived from the results.
@@ -60,12 +64,14 @@ public record EvalSummary(String runId, String agentId, String dataset, String l
 
 	public static EvalSummary of(RunInfo info, List<EvalCaseResult> results) {
 		List<Double> exPerRound = new ArrayList<>();
+		List<Double> relaxedPerRound = new ArrayList<>();
 		for (int round = 1; round <= info.rounds(); round++) {
 			int r = round;
 			exPerRound.add(passRate(results, res -> res.round() == r));
+			relaxedPerRound.add(rate(results, res -> res.round() == r, EvalCaseResult::relaxedPass));
 		}
-		double ex = exPerRound.stream().mapToDouble(Double::doubleValue).average().orElse(0);
-		double variance = exPerRound.stream().mapToDouble(v -> (v - ex) * (v - ex)).average().orElse(0);
+		double ex = mean(exPerRound);
+		double relaxed = mean(relaxedPerRound);
 
 		Map<String, Double> byCategory = new TreeMap<>();
 		results.stream()
@@ -93,16 +99,31 @@ public record EvalSummary(String runId, String agentId, String dataset, String l
 
 		return new EvalSummary(info.runId(), info.agentId(), info.dataset(), info.label(), info.startedAt(),
 				info.finishedAt(), info.rounds(), info.cases(), info.tableTopK(), round4(ex),
-				round4(Math.sqrt(variance)), exPerRound.stream().map(EvalSummary::round4).toList(), byCategory,
-				recallAtK, avgLatency, p95Latency, outcomes);
+				round4(std(exPerRound, ex)), exPerRound.stream().map(EvalSummary::round4).toList(), byCategory,
+				round4(relaxed), round4(std(relaxedPerRound, relaxed)),
+				relaxedPerRound.stream().map(EvalSummary::round4).toList(), recallAtK, avgLatency, p95Latency,
+				outcomes);
 	}
 
 	private static double passRate(List<EvalCaseResult> results, Predicate<EvalCaseResult> filter) {
+		return rate(results, filter, r -> r.outcome().isPass());
+	}
+
+	private static double rate(List<EvalCaseResult> results, Predicate<EvalCaseResult> filter,
+			Predicate<EvalCaseResult> pass) {
 		List<EvalCaseResult> scored = results.stream().filter(filter).filter(r -> r.outcome().isScored()).toList();
 		if (scored.isEmpty()) {
 			return 0;
 		}
-		return round4(scored.stream().filter(r -> r.outcome().isPass()).count() / (double) scored.size());
+		return round4(scored.stream().filter(pass).count() / (double) scored.size());
+	}
+
+	private static double mean(List<Double> values) {
+		return values.stream().mapToDouble(Double::doubleValue).average().orElse(0);
+	}
+
+	private static double std(List<Double> values, double mean) {
+		return Math.sqrt(values.stream().mapToDouble(v -> (v - mean) * (v - mean)).average().orElse(0));
 	}
 
 	private static double round4(double v) {
