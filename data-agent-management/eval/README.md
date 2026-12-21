@@ -27,6 +27,10 @@ curl -X POST 'http://localhost:8065/api/eval/run?agentId=1&dataset=patent_v1.jso
 
 同一时间只允许一个评测在跑。报告写到 `eval/reports/<时间>-<label>.json` 和 `.csv`。CSV 带 BOM，用 Excel 直接打开不会乱码，适合排序、筛选 badcase。
 
+### 用 DeepSeek 跑
+
+DeepSeek 没有向量接口。可以用 [`tools/local_model_server.py`](tools/local_model_server.py) 在本地起一个服务：它用 bge-small-zh 计算向量，同时把对话请求转发给 DeepSeek。然后在模型配置里加两条，provider 都选 custom，地址都填 `http://127.0.0.1:18080`。具体步骤见脚本开头的说明。2026-12 的基线结果就是这样跑出来的，见 [`results/2026-12-deepseek-product_v1/`](results/2026-12-deepseek-product_v1/README.md)。
+
 ## 题集格式（JSONL，一行一题）
 
 ```json
@@ -78,6 +82,7 @@ curl -X POST 'http://localhost:8065/api/eval/run?agentId=<绑定 product_db 的�
 
 - 列名不比较：`COUNT(*)` 和 `COUNT(*) AS n` 视为同一答案。
 - 列顺序不比较；列数要相同。
+- 另外报告宽松 EX（`exRelaxed`，均值 ± 标准差，每轮各一个值）：如果从生成结果里挑出若干列，就能和标准答案完全一致，也算对，即只是多返回了几列（比如多了 `id`）。每题结果里的 `extraColumnsOnly` 标出了这种情况。生成结果超过 16 列时不做这项检查。
 - 数值保留 4 位小数后比较。
 - 只有 `ordered: true` 时才比较行顺序；否则按多重集合比较，重复行也计数。
 - gold SQL 执行失败的题记为 `GOLD_EXEC_ERROR`，不计入 EX，需要先修正题集。

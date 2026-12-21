@@ -21,6 +21,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EvalSummaryTest {
 
@@ -48,6 +49,22 @@ class EvalSummaryTest {
 		assertEquals(250, s.avgLatencyMs());
 		assertEquals(400, s.p95LatencyMs());
 		assertEquals(3L, s.outcomeCounts().get(EvalOutcome.PASS));
+	}
+
+	@Test
+	void relaxedEx_countsExtraColumnMismatchesAsPass() {
+		EvalCaseResult extraColumns = new EvalCaseResult("b", 1, "agg", "q", "SELECT id, n",
+				EvalOutcome.RESULT_MISMATCH, "column count differs", null, List.of(), 10, 1, 1, true);
+		List<EvalCaseResult> results = List.of(r("a", 1, "join", EvalOutcome.PASS, null, 10), extraColumns,
+				r("c", 1, "agg", EvalOutcome.RESULT_MISMATCH, null, 10), r("d", 1, "x", EvalOutcome.NO_SQL, null, 10),
+				r("a", 2, "join", EvalOutcome.PASS, null, 10), r("b", 2, "agg", EvalOutcome.PASS, null, 10),
+				r("c", 2, "agg", EvalOutcome.RESULT_MISMATCH, null, 10), r("d", 2, "x", EvalOutcome.NO_SQL, null, 10));
+		EvalSummary s = EvalSummary.of(info(2, 4), results);
+		assertEquals(List.of(0.25, 0.5), s.exPerRound());
+		assertEquals(List.of(0.5, 0.5), s.exRelaxedPerRound());
+		assertEquals(0.5, s.exRelaxed());
+		assertEquals(0.0, s.exRelaxedStd());
+		assertTrue(extraColumns.relaxedPass());
 	}
 
 	@Test

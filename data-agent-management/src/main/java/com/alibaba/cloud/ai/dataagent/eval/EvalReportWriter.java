@@ -37,7 +37,7 @@ public final class EvalReportWriter {
 	private static final ObjectMapper MAPPER = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
 
 	private static final String[] CSV_HEADER = { "case_id", "round", "category", "outcome", "recall_hit", "latency_ms",
-			"gold_rows", "pred_rows", "question", "pred_sql", "detail", "recalled_tables" };
+			"gold_rows", "pred_rows", "question", "pred_sql", "detail", "recalled_tables", "extra_columns_only" };
 
 	private EvalReportWriter() {
 	}
@@ -71,7 +71,8 @@ public final class EvalReportWriter {
 			lines.add(String.join(",", csv(r.caseId()), String.valueOf(r.round()), csv(r.category()),
 					r.outcome().name(), r.recallHit() == null ? "" : r.recallHit().toString(),
 					String.valueOf(r.latencyMs()), String.valueOf(r.goldRows()), String.valueOf(r.predRows()),
-					csv(r.question()), csv(r.predSql()), csv(r.detail()), csv(String.join(" ", r.recalledTables()))));
+					csv(r.question()), csv(r.predSql()), csv(r.detail()), csv(String.join(" ", r.recalledTables())),
+					String.valueOf(r.extraColumnsOnly())));
 		}
 		Path file = dir.resolve(summary.runId() + ".csv");
 		// BOM so that Excel opens the UTF-8 Chinese text correctly
